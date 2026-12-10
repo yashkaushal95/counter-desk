@@ -1,0 +1,19 @@
+-- Adds a reason code for a day_close row that deliberately sent NO email --
+-- distinct from a row where an email was attempted and failed. Two cases
+-- (14 Aug 2026):
+--   'no_activity'     -- the whole business date had no documents, payments
+--                      or stock movements (a Sunday, a festival closure, an
+--                      unexpected shutdown) -- see dailySummary.js's
+--                      hasActivity() and dayClose.js's runCatchUp().
+--   'no_new_activity' -- a summary already went out for this date (the
+--                      20:00 scheduled email, or an earlier close), and
+--                      nothing happened after that -- see dailySummary.js's
+--                      hasActivitySince() and dayClose.js's finishDay().
+-- NULL means an email was actually attempted for this row -- email_ok then
+-- says whether that attempt succeeded or failed. Kept as a separate column
+-- rather than overloading email_ok/email_error so "correctly decided not to
+-- send" is never confused with "tried and failed": dayClose.js's
+-- isDateCovered() treats the former as done and the latter as still
+-- retryable, and that distinction would be unrecoverable if both collapsed
+-- to email_ok=0.
+ALTER TABLE day_close ADD COLUMN email_skipped_reason TEXT;

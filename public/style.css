@@ -1,0 +1,536 @@
+/* Ported verbatim from the original single-file prototype (not published) per the Phase 2 build
+   spec ("keep the existing visual design ... do not redesign it"). */
+:root{
+  --desk:#0f1729;        /* app shell — the desk the book sits on */
+  --desk-2:#182444;
+  --ink:#17233f;         /* the pad's printed navy */
+  --ink-soft:#3a4a72;
+  --stamp:#b0242a;       /* the red rubber-stamped serial */
+  --paper:#fbfaf6;
+  --sheet:#ffffff;
+  --rule:#cfc9b8;
+  --rule-soft:#e7e3d8;
+  --amber:#9a6a0d;
+  --amber-bg:#fdf6e6;
+  --green:#2f6b4f;
+  --slate:#66707f;
+  --shadow:0 1px 2px rgba(15,23,41,.06),0 8px 24px rgba(15,23,41,.07);
+  --ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --num:"SF Mono",ui-monospace,Menlo,Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--paper);color:var(--ink);
+  font-family:var(--ui);font-size:14px;line-height:1.45;
+  -webkit-text-size-adjust:100%;
+  font-variant-numeric:tabular-nums;
+}
+button,input,select,textarea{font-family:inherit;font-size:14px;color:inherit}
+button{cursor:pointer}
+a{color:var(--ink)}
+:focus-visible{outline:2px solid var(--stamp);outline-offset:2px}
+
+/* ---------- shell ---------- */
+.shell{display:flex;align-items:flex-start;min-height:100vh}
+.sidebar{background:var(--desk);color:#e8ecf5;position:sticky;top:0;z-index:40;
+  flex:0 0 180px;width:180px;height:100vh;overflow-y:auto;display:flex;flex-direction:column;padding:16px 14px}
+.brand{font-weight:800;letter-spacing:.16em;font-size:13px;text-transform:uppercase;white-space:nowrap}
+.brand small{display:block;letter-spacing:.06em;font-weight:400;font-size:10px;opacity:.55;text-transform:none;margin-top:1px}
+.tabs{display:flex;flex-direction:column;gap:2px;margin-top:20px}
+.tab{background:transparent;border:0;color:#aab4c8;padding:9px 12px;border-radius:6px;font-size:13px;font-weight:500;text-align:left;width:100%}
+.tab:hover{background:var(--desk-2);color:#fff}
+.tab[aria-selected="true"]{background:var(--paper);color:var(--ink);font-weight:700}
+
+/* "Finish for the day" (14 Aug 2026; sole entry point since Phase 3 retired the counter
+   screen, 20 Aug 2026). Kept visually distinct from .tab (a view switch) — an amber accent,
+   behind its own rule — so it reads as a deliberate, once-daily action rather than another
+   nav item. margin-top:auto pins it and .savebadge to the bottom of the column sidebar; that
+   rule moved here from .counterlink when the counter link was deleted, so do not remove it
+   without checking the sidebar layout. */
+.dfinish{margin-top:auto;padding-top:14px;border-top:1px solid var(--desk-2)}
+.dfinish-hint{font-size:11px;line-height:1.4;color:#aab4c8;margin:0 0 8px}
+.dfinish-btn{width:100%;font-size:12.5px;padding:9px 10px;border-radius:7px;font-weight:700;
+  border:1.5px solid #d9a83a;color:#f0cf7a;background:transparent;letter-spacing:.02em}
+.dfinish-btn:hover{background:var(--desk-2)}
+.dfinish-btn:disabled{opacity:.6;cursor:not-allowed}
+.dfinish-result{margin-top:10px;padding:10px;border-radius:8px;font-size:11.5px;line-height:1.45}
+.dfinish-result.pending{background:#3a2f10;border:1px solid #6b5420;color:#f0cf7a}
+.dfinish-result.ok{background:#173322;border:1px solid #2f6b4f;color:#8fd6ae;font-weight:600}
+.dfinish-result.warn{background:#3a1414;border:1px solid #6b2424;color:#f3a5a5;font-weight:600}
+
+.savebadge{font-size:11px;color:#7f8ca6;text-align:center;margin-top:10px}
+
+/* A running server can silently disagree with the code now on disk — Node
+   doesn't hot-reload, so a process started before an update has no way to
+   know it's stale (build-log.md's Phase 3b bug-triage entry: this produced
+   symptoms indistinguishable from a real bug). Deliberately not dismissible
+   — closing the tab and reopening it would otherwise look like "fixing" it
+   without anyone having actually restarted the server.
+
+   AMBER SINCE PHASE 9, not the --stamp red it was before (settled 20 Aug
+   2026). This is a needs-attention state, not a failure: the app is working
+   perfectly, it is simply running code that is no longer what is on disk.
+   White on --amber measures 4.73:1, over the 4.5 threshold; the red it
+   replaced was 6.71:1, so this is a real drop but still a passing one, and
+   the bar keeps its full visual weight. Phase 9 also puts the button inside
+   it, so the instruction it gives is finally one the person reading it can
+   actually carry out — before that it said "restart it" to an operator with
+   no way to do so. */
+.stalebanner{display:none;position:sticky;top:0;z-index:100;background:var(--amber);color:#fff;
+  padding:10px 16px;font-size:13px;font-weight:700;text-align:center;letter-spacing:.01em}
+.stalebanner.on{display:block}
+.stalebanner button{margin-left:12px;background:#fff;color:var(--amber);border:0;border-radius:6px;
+  padding:5px 12px;font-size:12.5px;font-weight:700;letter-spacing:.01em}
+.stalebanner button:hover{background:var(--amber-bg)}
+.stalebanner button:disabled{opacity:.55;cursor:not-allowed}
+
+/* Transient "restart worked" confirmation (14 Aug 2026 fix) — same shape as
+   .stalebanner but --green (a positive, not a warning) and always
+   self-clearing on a JS timer (app.js's showRestartedBanner()),
+   never left on screen the way .stalebanner deliberately is. */
+.restartedbanner{display:none;position:sticky;top:0;z-index:100;background:var(--green);color:#fff;
+  padding:10px 16px;font-size:13px;font-weight:700;text-align:center;letter-spacing:.01em}
+.restartedbanner.on{display:block}
+
+/* The restart veil (Phase 9). A restart on the shop laptop takes roughly
+   fourteen seconds — measured 30 Aug 2026: the supervisor's 3s respawn delay
+   plus about 10.8s of Node boot, requires and migrate() before the server
+   answers again — and for all of it the app is unreachable and every control
+   on the page is dead. The operator clicks repeatedly at anything that looks
+   idle, so this covers EVERYTHING rather than disabling one button: under it
+   there is no second button left to reach, which is also what stops the two
+   restart buttons ever repeating the two-print-buttons defect (the project notes'
+   parallel-copy note, incidents 3 and 4).
+
+   z-index 200 clears .stalebanner and .restartedbanner (both 100) and .toast
+   (99). Carries `noprint` in the markup rather than being added to the print
+   rule's own list. */
+.restartveil{position:fixed;inset:0;z-index:200;display:none;
+  background:rgba(15,23,41,.94);color:#fff;
+  align-items:center;justify-content:center;text-align:center;padding:24px}
+.restartveil.on{display:flex}
+.restartveil .box{max-width:34rem}
+.restartveil h2{font-size:22px;font-weight:800;margin:0 0 12px;letter-spacing:.01em}
+.restartveil p{font-size:15px;line-height:1.55;margin:0;color:#dfe5f1}
+.restartveil .waited{font-size:13px;color:#9fb0cc;margin-top:16px}
+.restartveil.warn h2{color:#f0cf7a}
+
+/* Something must visibly move for the whole wait, or the screen reads as
+   frozen — which is the exact thing that gets clicked at. This is a functional
+   indicator, not decoration, so reduced-motion gets a slower pulse rather than
+   nothing at all. */
+.restartveil .bar{height:6px;border-radius:3px;background:rgba(255,255,255,.16);
+  overflow:hidden;margin:22px auto 0;max-width:22rem}
+.restartveil .bar i{display:block;height:100%;width:38%;border-radius:3px;background:#8fd6ae;
+  animation:restartslide 1.15s ease-in-out infinite}
+.restartveil.warn .bar i{background:#f0cf7a}
+.restartveil.done .bar{display:none}
+@keyframes restartslide{0%{margin-left:-38%}100%{margin-left:100%}}
+@media (prefers-reduced-motion:reduce){
+  .restartveil .bar i{width:100%;margin-left:0;animation:restartpulse 2.4s ease-in-out infinite}
+  @keyframes restartpulse{0%,100%{opacity:.3}50%{opacity:1}}
+}
+
+/* No max-width here on purpose — data pages (Stock, Price history, Saved
+   bills) need the full width the window actually offers once the sidebar
+   is accounted for (see build-log.md, 11 Aug 2026 layout pass: a fixed cap
+   here left ~330px of dead space on a maximised window while the Stock
+   table's own columns didn't fit in what was left). Pages that want a
+   narrower measure cap it themselves — p.sub already does (70ch) and
+   #page-setup's .grid2 is capped below — rather than this container
+   forcing a narrow measure onto every page including wide data tables. */
+.wrap{flex:1 1 auto;min-width:0;padding:20px 24px 64px}
+.page{display:none}
+.page.on{display:block}
+
+h2.head{font-size:17px;font-weight:800;letter-spacing:.01em;margin:0 0 2px}
+p.sub{margin:0 0 18px;color:var(--slate);font-size:13px;max-width:70ch}
+
+/* the dotted leader from the bill pad, used as the section rule */
+.leader{border:0;border-top:1px dotted var(--rule);margin:22px 0 16px}
+
+.card{background:var(--sheet);border:1px solid var(--rule-soft);border-radius:10px;padding:16px;box-shadow:var(--shadow)}
+.card + .card{margin-top:14px}
+.card h3{margin:0 0 12px;font-size:12px;letter-spacing:.13em;text-transform:uppercase;color:var(--ink-soft);font-weight:700}
+
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+/* Setup's two equal-width columns, capped only as a guard against absurdly
+   wide form fields on an ultra-wide monitor — not to bound readability at
+   normal maximised widths. The original 1100px cap left ~330-420px of dead
+   margin at a maximised window (11 Aug 2026 fix — the project notes' own note on
+   this cap turned out to leave less room than it claimed); 1500px clears
+   that at typical widths while still capping extreme cases. */
+#page-setup .grid2{max-width:1500px}
+/* The bill page's right column holds a document that does not reflow
+   (the live preview below renders it at a fixed true page width and only
+   scales visually) while the left column's form fields reflow gracefully —
+   so the split favours the preview rather than splitting evenly. */
+#page-bill .grid2{grid-template-columns:minmax(340px,1fr) minmax(420px,1.5fr)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.f{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 150px}
+/* sm/md are floors, not fixed sizes — flex:1 1 auto lets each field grow to
+   fit its own content (a select's widest option, a long label) and share
+   any leftover row width, while min-width stops it shrinking into clipped
+   content when the row is tight. Never go back to flex:0 0 <px>: that was
+   the root cause of every "clipped field" bug found in the 10 Aug UI pass —
+   see build-log.md. */
+.f.sm{flex:1 1 auto;min-width:92px}
+.f.md{flex:1 1 auto;min-width:140px}
+label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--slate);font-weight:600}
+input,select,textarea{
+  border:1px solid var(--rule);border-radius:6px;padding:8px 9px;background:#fff;width:100%;min-width:0}
+input[type=checkbox]{width:auto;min-width:0}
+textarea{resize:vertical}
+/* A native select's closed-box width defaults to fitting its widest option
+   — but width:100% above overrides that with the container's width, which
+   is how "Estimate / Quotati…" and similar options ended up clipped under
+   the chevron. min-width:max-content restores the native behaviour: the
+   select (and, via flex auto-basis, its .f container) will always be at
+   least as wide as its longest option needs, on whatever font is actually
+   rendering it — this is deliberately not a hardcoded pixel guess, because
+   the shop laptop's font metrics are not this Mac's. */
+select{min-width:max-content}
+.chk{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--ink);text-transform:none;letter-spacing:0;font-weight:500}
+
+.btn{background:var(--ink);color:#fff;border:1px solid var(--ink);border-radius:6px;padding:8px 14px;font-weight:600;font-size:13px}
+.btn:hover{background:var(--ink-soft);border-color:var(--ink-soft)}
+.btn.ghost{background:#fff;color:var(--ink);border-color:var(--rule)}
+.btn.ghost:hover{background:#f4f2eb}
+.btn.stamp{background:var(--stamp);border-color:var(--stamp)}
+.btn.stamp:hover{filter:brightness(1.1)}
+.btn.sm{padding:5px 9px;font-size:12px}
+.btn.link{background:none;border:0;color:var(--stamp);padding:2px 4px;font-size:12px;font-weight:600;text-decoration:underline}
+/* Quieter than .btn.link on purpose — the browser-print fallback is an
+   occasional escape hatch, not an action to draw the eye the way Void
+   (consequential) or Print (the common case) should. */
+.btn.quiet{background:none;border:0;color:var(--slate);padding:2px 4px;font-size:11px;font-weight:500;text-decoration:underline}
+.btn.quiet:hover{color:var(--ink-soft)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btnbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+/* Payment tap (build plan section 11) — Cash/UPI assume the full amount;
+   .sel marks whichever is currently chosen. Opening "Other / part payment"
+   clears that selection since its own Mode select takes over. */
+.paybtns{display:flex;gap:8px;margin-bottom:10px}
+.paybtn{flex:1 1 0;padding:11px;font-size:14px;border-radius:8px;background:#fff;color:var(--ink);border:1.5px solid var(--rule)}
+.paybtn.sel{background:var(--green);border-color:var(--green);color:#fff}
+/* .btn:hover's ink-soft fill otherwise wins on specificity (0,2,0) beats
+   .paybtn's (0,1,0)) and made an UNselected button go dark on hover, easy to
+   mistake for "selected" at a glance — found during Phase 3b bug triage. */
+.paybtn:hover{background:#f4f2eb;border-color:var(--rule)}
+.paybtn.sel:hover{background:var(--green);border-color:var(--green);filter:brightness(1.08)}
+
+/* Generic "you need to deal with this before saving" highlight (15 Aug 2026
+   payment-decision gate) — an outline, not a border/padding change, so it
+   never shifts surrounding layout. One rule covers the desk payment card
+   and the adjust-stock modal's reason select alike. */
+.attn{outline:2.5px solid var(--stamp);outline-offset:3px}
+
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--slate);
+   font-weight:700;padding:7px 8px;border-bottom:1.5px solid var(--rule);white-space:nowrap}
+td{padding:7px 8px;border-bottom:1px solid var(--rule-soft);vertical-align:middle}
+tr:hover td{background:#faf9f4}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+/* Saved Bills' action cell — flex + nowrap so Print/browser/Pay/Void stay on
+   one line instead of wrapping mid-row (found 11 Aug 2026: default inline
+   button flow wrapped onto two lines per row and read as a mess). */
+.bill-actions{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+td input,td select{padding:5px 6px;font-size:13px}
+th.sortable{cursor:pointer}
+th.sortable:hover{color:var(--ink)}
+/* Bill item line, split across two rows (11 Aug 2026 fix — a single row
+   crammed Particulars/HSN/Qty/Rate/GST%/Amount together and left Qty/Rate
+   too narrow to read). li-desc carries Particulars full-width; li-fields
+   carries the rest. No border between them so the pair reads as one item;
+   the border below li-fields is the real item separator. This is the
+   on-screen form only — the printed table (.inv-tbl/.s-tbl) is untouched
+   and stays one row per item. */
+#lineTbl .li-desc td{border-bottom:0;padding-bottom:3px}
+#lineTbl .li-fields td{padding-top:3px}
+.li-warn{font-size:12.5px;color:var(--stamp);font-weight:700;margin-top:2px}
+/* Stock table: pin the checkbox + Particulars columns while scrolling
+   horizontally, so a row stays identifiable even when the rest of it is
+   scrolled out of view at a narrow window (11 Aug 2026 layout pass) — only
+   has any visible effect when the table is actually wider than its card,
+   i.e. exactly the case this exists for. Column 1's width is fixed in CSS
+   (not just the th's inline width hint) so column 2's sticky offset below
+   is guaranteed correct rather than a guess at the browser's auto-layout
+   result. */
+/* Slightly tighter horizontal cell padding than the app default (8px),
+   scoped to just this table — closes a ~31px gap at 1440px between the
+   table's natural content width and the space left after the sidebar and
+   card padding, without touching any font size. */
+#stockTbl td,#stockTbl th{padding-left:5px;padding-right:5px}
+#stockTbl td:nth-child(1){width:32px}
+#stockTbl th:nth-child(1),#stockTbl td:nth-child(1),
+#stockTbl th:nth-child(2),#stockTbl td:nth-child(2){position:sticky;z-index:2;background:var(--sheet)}
+#stockTbl th:nth-child(1),#stockTbl td:nth-child(1){left:0}
+#stockTbl th:nth-child(2),#stockTbl td:nth-child(2){left:32px;box-shadow:2px 0 4px -2px rgba(0,0,0,.15)}
+#stockTbl th:nth-child(1),#stockTbl th:nth-child(2){z-index:3}
+#stockTbl tr:hover td:nth-child(1),#stockTbl tr:hover td:nth-child(2){background:#faf9f4}
+th.sortable.sort-asc::after{content:" \25B2"}
+th.sortable.sort-desc::after{content:" \25BC"}
+.pricecell{display:flex;gap:3px;align-items:center}
+.pricecell input{flex:1 1 auto;min-width:0}
+.pricecell .btn.link{padding:2px 3px;flex:0 0 auto}
+
+.pill{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  padding:2px 7px;border-radius:99px;border:1px solid currentColor}
+.pill.tyre{color:#1d4f7a}.pill.tube{color:#5a4a86}.pill.batt{color:#7a4a1d}
+.pill.oil{color:#2f6b4f}.pill.other{color:#66707f}
+.pill.warn{color:var(--amber);background:var(--amber-bg);border-color:#e5d4a8}
+.pill.zero{color:var(--stamp);background:#fdf0f0;border-color:#eec9c9}
+
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stat .b{background:var(--sheet);border:1px solid var(--rule-soft);border-radius:10px;padding:13px 14px;box-shadow:var(--shadow)}
+.stat .k{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--slate);font-weight:700}
+.stat .v{font-size:23px;font-weight:800;margin-top:5px;letter-spacing:-.01em}
+.stat .n{font-size:11.5px;color:var(--slate);margin-top:3px}
+
+.note{background:var(--amber-bg);border:1px solid #ead9b0;border-radius:8px;padding:11px 13px;font-size:12.5px;color:#6b4c08}
+.note b{color:#4a3405}
+.muted{color:var(--slate);font-size:12.5px}
+/* Printer status line (Phase 5) gone bad — offline queue, or the status
+   check itself failed. Same red as the bill-stamp accent, not the toast's
+   error background (that rule is scoped to .toast.err, not .err alone). */
+.muted.err{color:var(--stamp);font-weight:600}
+/* A .muted paragraph describing the field(s) directly above it (as opposed
+   to a card's intro paragraph, which sits right under its <h3> and wants
+   the opposite — pulled up snug, handled by each of those paragraph's own
+   margin-top:-4px) needs real breathing room instead, or it reads as glued
+   to the input's bottom border. Found 11 Aug 2026: REGISTERED ADDRESS and
+   HSN SUMMARY DEPTH on Setup both had this flush against their field. */
+.field-hint{margin-top:8px}
+.empty{text-align:center;padding:34px 16px;color:var(--slate);font-size:13.5px}
+
+/* item picker */
+.picker{position:relative}
+.results{position:absolute;z-index:30;top:calc(100% + 3px);left:0;right:0;background:#fff;
+  border:1px solid var(--rule);border-radius:8px;box-shadow:0 10px 30px rgba(15,23,41,.15);
+  max-height:270px;overflow:auto}
+.results div{padding:8px 10px;border-bottom:1px solid var(--rule-soft);font-size:13px}
+.results div:last-child{border-bottom:0}
+.results div:hover,.results div.sel{background:#f2f5fb;cursor:pointer}
+.results .r2{font-size:11.5px;color:var(--slate);margin-top:1px}
+
+/* ---------- THE BILL SHEET (signature element) ---------- */
+.sheetwrap{background:#efece2;padding:16px;border-radius:10px;border:1px solid var(--rule-soft);overflow-x:hidden}
+.sheet{
+  background:var(--sheet);color:#1a2a52;margin:0 auto;padding:15mm 12mm 10mm;
+  width:100%;max-width:148mm;min-height:190mm;
+  box-shadow:0 2px 5px rgba(0,0,0,.10),0 14px 34px rgba(0,0,0,.10);
+  font-family:Arial,Helvetica,sans-serif;font-size:11px;position:relative}
+.s-mantra{text-align:center;font-size:11px;letter-spacing:.02em;margin-bottom:5px}
+.s-kind{text-align:center;margin-bottom:5px}
+.s-kind span{display:inline-block;background:#1a2a52;color:#fff;border-radius:99px;
+  padding:2.5px 15px;font-size:11.5px;font-weight:700;letter-spacing:.01em}
+.s-name{text-align:center;font-size:30px;font-weight:800;letter-spacing:.055em;line-height:1.05;margin:2px 0 1px}
+.s-tag{text-align:center;font-family:Georgia,"Times New Roman",serif;font-style:italic;
+  font-weight:700;font-size:13px;letter-spacing:.005em;margin-bottom:5px}
+.s-rule{border-top:1.4px solid #1a2a52;margin:2px 0 4px}
+.s-addr{text-align:center;font-size:11px;line-height:1.5}
+.s-gstin{text-align:center;font-size:11px;font-weight:700;letter-spacing:.03em;margin-top:2px}
+.s-meta{display:flex;justify-content:space-between;align-items:flex-end;margin:11px 0 7px;gap:12px}
+.s-no{font-size:12px}
+.s-no b{font-size:20px;color:var(--stamp);font-family:Georgia,serif;letter-spacing:.06em;
+  display:inline-block;transform:rotate(-1.4deg);margin-left:7px}
+.s-date{font-size:12px}
+.s-ms{font-size:12px;margin-bottom:3px}
+.s-line{border-bottom:1px solid #1a2a52;min-height:15px;display:block;padding:0 2px 1px}
+.s-tbl{width:100%;border-collapse:collapse;margin-top:7px;table-layout:fixed}
+.s-tbl th{border:1px solid #1a2a52;padding:4px 3px;font-size:10.5px;letter-spacing:.06em;
+  text-transform:uppercase;text-align:center;color:#1a2a52;font-weight:700;background:none}
+.s-tbl td{border-left:1px solid #1a2a52;border-right:1px solid #1a2a52;border-bottom:1px dotted #b9c0d2;
+  padding:3.4px 4px;font-size:11px;height:17px;vertical-align:top;background:none}
+.s-tbl tr:hover td{background:none}
+.s-tbl td.d{border-bottom:1px dotted #b9c0d2}
+.s-tbl .r{text-align:right}
+.s-tbl .c{text-align:center}
+.s-tot td{border-top:1px solid #1a2a52;border-bottom:1px solid #1a2a52;font-weight:700;font-size:11.5px;padding:5px 4px}
+.s-sub td{font-size:10.5px;border-bottom:1px dotted #b9c0d2}
+.s-words{margin-top:7px;font-size:11px;border-bottom:1px dotted #1a2a52;padding-bottom:2px;min-height:15px}
+.s-foot{display:flex;justify-content:space-between;margin-top:26px;font-size:11px}
+/* The payment block already separates the total from the signature line, so
+   .s-foot doesn't need its full no-payment gap on top of it — found via a
+   rendered PDF (build plan section 11 / Phase 3b): the block at its original
+   size, on top of the untouched 26px gap, pushed the signature line onto a
+   second page on the A5 estimate. Scoped to the adjacent-sibling case only,
+   so the far more common no-payment estimate is untouched. */
+.s-payment + .s-foot{margin-top:9px}
+.s-note{margin-top:9px;font-size:9.5px;color:#5a6884;line-height:1.5}
+.s-decl{margin-top:8px;font-size:9px;color:#5a6884;border-top:1px dotted #b9c0d2;padding-top:5px}
+/* Payment block (build plan section 11 / Phase 3b) — only rendered when a
+   payment has actually been recorded (see shared.paymentSummary()), so a
+   plain unpaid quotation never pays this space. Paid-in-full collapses to
+   one bold line; a real balance gets its own emphasized row — bold and
+   larger, not color-only, since the shop's printer is monochrome. */
+.s-payment{margin-top:5px;font-size:10.5px;border-top:1px dotted #1a2a52;padding-top:3px}
+.s-payment-paid{font-weight:700}
+.s-payment-row{display:flex;justify-content:space-between;padding:0}
+.s-payment-due{font-weight:700;font-size:12px}
+
+/* ---------- TAX / PROFORMA INVOICE (A5) — matches the proforma
+   Invoice.xlsx block-for-block (build plan section 5, Phase 4). Black rules
+   throughout, not the estimate's navy — this is the formal GST document,
+   not the bill-book. Originally A4; moved to A5 11 Aug 2026 (the shop
+   printer stays loaded with A5 only) at the SAME font sizes and column
+   proportions — a longer invoice now genuinely runs to two pages rather
+   than being shrunk to fit one, confirmed acceptable by the owner. See
+   the project notes and public/app.js's A5_TRUE_WIDTH_MM/A5_CONTENT_HEIGHT_PX. ---------- */
+.inv{
+  background:#fff;color:#111;margin:0 auto;padding:0;
+  width:100%;max-width:132mm;
+  box-shadow:0 2px 5px rgba(0,0,0,.10),0 14px 34px rgba(0,0,0,.10);
+  font-family:Arial,Helvetica,sans-serif;font-size:10pt;line-height:1.35}
+/* No outer frame (top/bottom/left/right of the whole document) — only
+   specific internal rules are drawn, each re-added below on the block that
+   should keep it. See build-log.md's 11 Aug feedback-pass entry: this used
+   to be one shared `.inv-box{border:1px solid #000;border-top:0}` rule,
+   which is what made every block's left/right edges line up into a boxed
+   frame down the whole page. */
+.inv-box{border:0}
+.inv-title{text-align:center;font-weight:700;font-size:10pt;padding:5px 6px;letter-spacing:.02em}
+.inv-mast{border-bottom:1px solid #000;text-align:center;padding:6px 8px 8px}
+.inv-shopname{font-family:"Arial Black",Arial,sans-serif;font-weight:900;font-size:24pt;letter-spacing:.01em;line-height:1.08}
+.inv-addr{font-size:10pt;margin-top:2px}
+.inv-2col{border-bottom:1px solid #000;display:flex}
+.inv-col{flex:1 1 50%;padding:6px 8px;min-width:0}
+.inv-col + .inv-col{border-left:1px solid #000}
+.inv-row{display:flex;gap:4px;padding:1.6px 0;font-size:10pt;align-items:baseline}
+.inv-label{flex:0 0 auto;white-space:nowrap}
+.inv-val{flex:1 1 auto;word-break:break-word}
+.inv-val.inv-half{flex:0 1 auto;margin-right:12px}
+.inv-bold .inv-val,.inv-val.inv-bold{font-weight:700}
+.inv-row.inv-indent{padding-left:14px}
+.inv-blocktitle{font-weight:700;font-size:10pt;margin-bottom:3px}
+.inv-tbl{width:100%;table-layout:fixed;border-collapse:collapse;border:1px solid #000;border-top:0;font-size:10pt}
+/* A5 makes a second page much more likely than A4 did — explicit rather
+   than relying on the browser default so a row/header can't get split
+   across a page break (11 Aug 2026, A4 removal). thead's native
+   table-header-group display already repeats it on each page in Chrome;
+   stated here so that stays true even if something else resets it later. */
+.inv-tbl thead{display:table-header-group}
+.inv-tbl tr{page-break-inside:avoid;break-inside:avoid}
+/* white-space:normal overrides the generic th{white-space:nowrap} rule
+   above (written for Saved Bills' own table) that was otherwise leaking
+   through here uncontested — invisible at A4's wider columns, but at A5 it
+   held "S. No." and "HSN Code" to one line each and let them overflow
+   straight across the border into the next header (found 11 Aug 2026,
+   A4 removal, via a real rendered PDF — not visible from the DOM alone). */
+.inv-tbl th{border:1px solid #000;padding:4.5px 4px;font-size:10pt;font-weight:400;text-align:center;background:none;white-space:normal}
+.inv-tbl td{border:1px solid #000;padding:4px 4px;font-size:10pt;vertical-align:top}
+.inv-tbl td.c{text-align:center}
+.inv-tbl td.r{text-align:right}
+.inv-tbl tr:hover td{background:none}
+.inv-tot td{font-weight:700}
+.inv-grand td{font-weight:700;font-size:11pt}
+/* Total / CGST / SGST / IGST / discount / round-off — one short number each,
+   not a full item row. Grand Total deliberately excluded, stays prominent. */
+.inv-subrow td{padding:1.5px 4px}
+.inv-words{border-bottom:1px solid #000;padding:5px 8px;font-size:10pt}
+.inv-payment-slot{height:0;overflow:hidden}
+/* Populated version of the slot above — only rendered when a payment has
+   actually been recorded (shared.paymentSummary()). Paid-in-full collapses
+   to one bold line; a real balance gets its own emphasized row, bold and
+   larger rather than color-only, since the shop's printer is monochrome. */
+.inv-payment{border-bottom:1px solid #000;padding:5px 8px;font-size:10pt}
+.inv-payment-paid{font-weight:700}
+.inv-payment .inv-row{padding:1.2px 0}
+.inv-payment-due{font-weight:700;font-size:11pt;border-top:1px dotted #000;margin-top:3px;padding-top:3px}
+.inv-note{border-bottom:1px solid #000;padding:6px 8px;font-size:9pt;line-height:1.5;white-space:pre-line}
+.inv-note b{font-weight:700}
+.inv-cert{border-bottom:1px solid #000;padding:6px 9px;font-size:9pt;break-inside:avoid;page-break-inside:avoid}
+.inv-cert b{display:block;margin-bottom:3px}
+.inv-cert div{margin-top:2px}
+.inv-terms{padding:6px 9px;font-size:9pt;break-inside:avoid;page-break-inside:avoid}
+.inv-terms b{display:block;margin-bottom:3px}
+.inv-terms div{margin-top:2px}
+.inv-sign{display:flex;flex-direction:column;align-items:flex-end;padding:7px 8px 8px;text-align:center;break-inside:avoid;page-break-inside:avoid}
+.inv-sign > div{font-family:"Arial Black",Arial,sans-serif;font-weight:900;font-size:10pt}
+/* At least 20mm clear between "For, <shop name>" and "(Signature)" for an
+   actual signature — flagged 11 Aug 2026 as too tight to sign in. */
+.inv-sign-line{margin-top:20mm}
+
+/* ---------- printing ---------- */
+.printable{display:none}
+@media print{
+  body{background:#fff}
+  /* .shell carries min-height:100vh (added with the sidebar, see .shell's
+     screen rule above) so its own children being hidden doesn't collapse
+     it — left unlisted here, it still reserved one full viewport-height of
+     blank space ahead of #printBill/#printList in the print flow, which is
+     exactly what produced the blank-page-1-then-content-on-page-2 bug
+     (found via a rendered PDF, not by measuring DOM heights — see
+     build-log.md, 11 Aug 2026). .shell has no printable content of its own
+     (.sidebar and .wrap are both hidden here too) so hiding it outright is
+     safe. */
+  .shell,.topbar,.wrap,.noprint,.modal,.toast{display:none !important}
+  body.p-bill #printBill{display:block}
+  body.p-list #printList{display:block}
+  .sheetwrap{background:none;padding:0;border:0}
+  .sheet{box-shadow:none;margin:0;max-width:none;width:auto;min-height:0;padding:6mm 5mm}
+  .inv{box-shadow:none;margin:0;max-width:none;width:auto}
+  .listsheet{padding:0}
+  .listsheet table{page-break-inside:auto}
+  .listsheet tr{page-break-inside:avoid}
+  .listsheet thead{display:table-header-group}
+}
+
+/* list / offer print sheet */
+.listsheet{font-family:Arial,Helvetica,sans-serif;color:#1a2a52;background:#fff;padding:14px}
+.listsheet h1{font-size:19px;letter-spacing:.05em;margin:0;text-align:center;font-weight:800}
+.listsheet .lh{text-align:center;font-size:10.5px;margin:2px 0 3px}
+.listsheet h2{font-size:12.5px;margin:11px 0 5px;letter-spacing:.06em;text-transform:uppercase;
+  border-bottom:1.3px solid #1a2a52;padding-bottom:3px}
+.listsheet table{font-size:10.5px}
+.listsheet th{border-bottom:1.2px solid #1a2a52;color:#1a2a52;padding:4px 5px}
+.listsheet td{border-bottom:1px solid #dfe2ea;padding:3.4px 5px}
+.listsheet tr:hover td{background:none}
+.listsheet .tot td{border-top:1.2px solid #1a2a52;border-bottom:1.2px solid #1a2a52;font-weight:700}
+.listsheet .meta{display:flex;justify-content:space-between;font-size:10.5px;margin-top:7px;
+  border-top:1px dotted #b9c0d2;padding-top:5px;flex-wrap:wrap;gap:10px}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;background:var(--desk);color:#fff;
+  padding:10px 18px;border-radius:8px;font-size:13px;box-shadow:0 8px 26px rgba(0,0,0,.3);z-index:99;
+  opacity:0;pointer-events:none;transition:opacity .18s}
+.toast.on{opacity:1}
+.toast.err{background:var(--stamp)}
+
+.modal{position:fixed;inset:0;background:rgba(15,23,41,.55);z-index:60;display:none;
+  align-items:flex-start;justify-content:center;padding:24px 14px;overflow:auto}
+.modal.on{display:flex}
+.modal .box{background:#fff;border-radius:12px;max-width:720px;width:100%;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+
+@media (max-width:900px){
+  .grid2{grid-template-columns:1fr}
+  .shell{flex-direction:column}
+  .sidebar{position:static;width:100%;height:auto;flex-direction:row;align-items:center;flex-wrap:wrap;padding:10px 14px}
+  .tabs{flex-direction:row;margin-top:0;margin-left:14px;overflow-x:auto;padding-bottom:2px}
+  .dfinish{margin-top:0;margin-left:auto;flex:0 0 auto}
+  .savebadge{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
+
+/* Task progress (Phase 6). Two deliberately different shapes, so a rendering
+   of a status is never mistaken for a measurement.
+   .prog is a three-step state indicator — it draws where a task has got to
+   (not started / in progress / done) and carries no number, because "sell the
+   shop counter" has no percentage and inventing one would be a lie.
+   .meter is a measured bar and only appears where a real figure backs it —
+   today that is stock cleared against the 1 Aug 2026 opening count. .over
+   marks the honest case where the measure has gone backwards (stock
+   corrections, or goods bought since commissioning), where a green bar
+   filling up would misread. */
+.prog{display:flex;gap:3px;align-items:center}
+.prog i{display:block;height:6px;flex:1 1 0;border-radius:3px;background:var(--rule-soft)}
+.prog.p1 i:nth-child(1){background:var(--slate)}
+.prog.p2 i:nth-child(-n+2){background:var(--amber)}
+.prog.p3 i{background:var(--green)}
+.prog-label{font-size:11.5px;color:var(--slate);margin-top:4px}
+.meter{height:9px;border-radius:5px;background:var(--rule-soft);overflow:hidden}
+.meter > span{display:block;height:100%;background:var(--green);border-radius:5px;transition:width .3s ease}
+.meter.over > span{background:var(--amber)}
+.taskrow-archived{opacity:.55}

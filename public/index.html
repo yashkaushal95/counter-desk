@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Counter Desk — Counter Desk</title>
+<link rel="stylesheet" href="/style.css">
+<style id="pageRule">@page{size:A5 portrait;margin:8mm}</style>
+</head>
+<body>
+
+<div class="stalebanner noprint" id="staleBanner"><span id="staleBannerText">Counter Desk has been updated. It needs restarting.</span><button type="button" id="btnRestartBanner" style="display:none">Restart now</button></div>
+<div class="restartedbanner noprint" id="restartedBanner"></div>
+
+<!-- Phase 9. Covers the whole page for the ~14 seconds a restart takes, because
+     during it every control below is dead and a screen that looks idle is the
+     one that gets clicked at. app.js's renderRestartVeil() fills these three. -->
+<div class="restartveil noprint" id="restartVeil"><div class="box">
+  <h2 id="restartVeilTitle"></h2>
+  <p id="restartVeilBody"></p>
+  <div class="bar"><i></i></div>
+  <p class="waited" id="restartVeilWaited"></p>
+</div></div>
+
+<div class="shell">
+<nav class="sidebar noprint">
+  <div class="brand">Counter Desk<small>Billing · stock · day close</small></div>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" data-go="bill" aria-selected="true">Make a bill</button>
+    <button class="tab" role="tab" data-go="stock" aria-selected="false">Stock</button>
+    <button class="tab" role="tab" data-go="pricehist" aria-selected="false">Price history</button>
+    <button class="tab" role="tab" data-go="offer" aria-selected="false">Vendor offer</button>
+    <button class="tab" role="tab" data-go="bills" aria-selected="false">Saved bills</button>
+    <button class="tab" role="tab" data-go="outstanding" aria-selected="false">Outstanding</button>
+    <button class="tab" role="tab" data-go="summary" aria-selected="false">Summary</button>
+    <button class="tab" role="tab" data-go="owed" aria-selected="false">Money we owe</button>
+    <button class="tab" role="tab" data-go="setup" aria-selected="false">Setup</button>
+  </div>
+  <div class="dfinish" id="dFinish">
+    <p class="dfinish-hint">Once, when closing for the night — saves today's data and sends an update if anything's new.</p>
+    <button class="dfinish-btn" id="dFinishBtn">Finish for the day</button>
+    <div class="dfinish-result" id="dFinishResult" style="display:none"></div>
+  </div>
+
+  <div class="savebadge" id="saveBadge"></div>
+</nav>
+
+<div class="wrap">
+
+<!-- ==================== BILL ==================== -->
+<section class="page on" id="page-bill">
+  <div class="grid2">
+    <div>
+      <h2 class="head">Make a bill</h2>
+      <p class="sub">Type a size or product name to pull it from stock. Saving the bill reduces stock automatically.</p>
+
+      <div class="card">
+        <h3>Bill type</h3>
+        <div class="row">
+          <div class="f md">
+            <label for="bType">Document</label>
+            <select id="bType">
+              <option value="EST">Estimate / Quotation — no GSTIN</option>
+              <option value="TAX">Tax Invoice — with GSTIN</option>
+              <option value="PROFORMA">Proforma Invoice — quotation with GST</option>
+            </select>
+          </div>
+          <div class="f sm"><label for="bDate">Date</label><input id="bDate" type="date"></div>
+          <div class="f" id="igstWrap" style="flex:0 0 auto"><label>&nbsp;</label>
+            <div class="chk"><input type="checkbox" id="bIncl" checked><label for="bIncl" class="chk">Rate includes GST</label>
+              <input type="checkbox" id="bIgst" style="margin-left:14px"><label for="bIgst" class="chk">Inter-state (IGST)</label></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Customer</h3>
+        <div class="row">
+          <div class="f"><label for="pName">M/s. / Name</label><input id="pName" placeholder="Customer or firm name"></div>
+          <div class="f md"><label for="pPhone">Phone</label><input id="pPhone" placeholder="Optional"></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <div class="f"><label for="pAddr">Address</label><input id="pAddr" placeholder="Optional"></div>
+          <div class="f md taxonly"><label for="pGstin">Customer GSTIN</label><input id="pGstin" placeholder="Optional"></div>
+        </div>
+        <div class="row taxonly" style="margin-top:10px">
+          <div class="f md"><label for="pState">State</label><input id="pState" placeholder="e.g. Karnataka"></div>
+          <div class="f sm"><label for="pStateCode">State code</label><input id="pStateCode" placeholder="e.g. 22"></div>
+          <div class="f"><label for="bTransport">Mode of transport</label><input id="bTransport" placeholder="Optional — e.g. By road"></div>
+        </div>
+        <div class="row taxonly" style="margin-top:10px">
+          <div class="f"><label for="bPayMode">Mode of payment</label><input id="bPayMode" placeholder="Optional"></div>
+          <div class="f"><label for="bPlaceSupply">Place of supply</label><input id="bPlaceSupply" placeholder="Optional"></div>
+        </div>
+      </div>
+
+      <div class="card taxonly" id="consigneeCard">
+        <h3>Consignee (shipped to)</h3>
+        <div class="chk" style="margin-bottom:10px"><input type="checkbox" id="cnSame" checked><label for="cnSame" class="chk">Same as recipient above</label></div>
+        <div id="cnFields" style="display:none">
+          <div class="row">
+            <div class="f"><label for="cnName">M/s. / Name</label><input id="cnName"></div>
+            <div class="f"><label for="cnAddr">Address</label><input id="cnAddr"></div>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <div class="f md"><label for="cnGstin">GSTIN</label><input id="cnGstin"></div>
+            <div class="f md"><label for="cnState">State</label><input id="cnState"></div>
+            <div class="f sm"><label for="cnStateCode">State code</label><input id="cnStateCode"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Items</h3>
+        <div class="picker">
+          <input id="pick" placeholder="Search stock — size, brand, product…  (or press Enter to add a blank line)" autocomplete="off">
+          <div class="results" id="pickRes" style="display:none"></div>
+        </div>
+        <div class="scroll" style="margin-top:12px">
+          <table id="lineTbl">
+            <thead>
+              <tr><th colspan="6">Particulars</th></tr>
+              <tr>
+                <th class="taxonly" style="width:84px">HSN</th>
+                <th style="width:90px">Qty</th>
+                <th style="width:130px">Rate</th>
+                <th class="taxonly" style="width:72px">GST%</th>
+                <th class="num" style="width:112px">Amount</th>
+                <th style="width:34px"></th>
+              </tr>
+            </thead>
+            <tbody id="lineBody"></tbody>
+          </table>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <div class="f sm"><label for="bDisc">Discount</label>
+            <div style="display:flex;gap:4px">
+              <input id="bDisc" type="number" step="0.01" value="0" style="flex:1 1 auto">
+              <select id="bDiscType" style="flex:0 0 auto;width:auto"><option value="pct">%</option><option value="amount">₹</option></select>
+            </div></div>
+          <div class="f sm"><label for="bRound">Round off</label>
+            <select id="bRound"><option value="1">On</option><option value="0">Off</option></select></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <div class="f"><label for="bNote">Note on bill</label><textarea id="bNote" rows="3" placeholder="Optional — e.g. warranty terms, serial numbers of exchanged goods, balance pending"></textarea></div>
+        </div>
+      </div>
+
+      <div class="card" id="bPayCard">
+        <h3>Payment</h3>
+        <div class="paybtns">
+          <button type="button" class="btn paybtn" id="bPayCash">Cash · ₹0</button>
+          <button type="button" class="btn paybtn" id="bPayUpi">UPI · ₹0</button>
+          <button type="button" class="btn paybtn" id="bPayNotPaid">Not paid yet</button>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="btn ghost sm" id="bPayMixedToggle">Cash + UPI</button>
+          <button type="button" class="btn ghost sm" id="bPayOtherToggle">Other / part payment</button>
+        </div>
+        <!-- Phase 4 (Aug 2026). The three buttons above are deliberately untouched: .paybtns is
+             display:flex with NO flex-wrap, so a fourth and fifth flex:1 sibling would squeeze the
+             row rather than wrap it, and "Cash · Rs 3,220.00" would cramp. The operator's muscle
+             memory for those three is worth more than a tidy single row.
+             Mixed gets two amount boxes and nothing else — no reference, no received-date. He is
+             standing at the counter with a customer, and every extra box is a chance to mis-key. -->
+        <div id="bPayMixedFields" style="display:none;margin-top:10px">
+          <div class="row">
+            <div class="f sm"><label for="bPayMixedCash">Cash received</label><input id="bPayMixedCash" type="number" step="0.01" placeholder="0"></div>
+            <div class="f sm"><label for="bPayMixedUpi">UPI received</label><input id="bPayMixedUpi" type="number" step="0.01" placeholder="0"></div>
+          </div>
+        </div>
+        <div id="bPayOtherFields" style="display:none;margin-top:10px">
+          <div class="row">
+            <div class="f sm"><label for="bPayModeSel">Mode</label>
+              <select id="bPayModeSel">
+                <option value="cash">Cash</option>
+                <option value="upi">UPI</option>
+                <option value="bank">Bank (NEFT/RTGS/cheque)</option>
+                <option value="card">Card</option>
+                <option value="finance">Finance (EMI)</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div class="f sm"><label for="bPayAmount">Amount received</label><input id="bPayAmount" type="number" step="0.01" placeholder="0"></div>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <div class="f"><label for="bPayRef">Reference</label><input id="bPayRef" placeholder="Optional"></div>
+            <div class="f sm"><label for="bPayDate">Received date</label><input id="bPayDate" type="date"></div>
+          </div>
+        </div>
+        <p class="muted" id="bPayStatus" style="margin-top:8px">No payment recorded — bill will be fully outstanding.</p>
+        <!-- Default text only. renderBillPayment() overwrites it with the specific reason the
+             save is blocked, which since Phase 4 is not always "nothing chosen yet". -->
+        <p class="muted err" id="bPayNeedChoice" style="display:none;margin-top:8px">Choose how this bill was paid before saving: Cash, UPI, Cash + UPI, part payment, or Not paid yet.</p>
+      </div>
+
+      <div class="btnbar" style="margin-top:14px">
+        <button class="btn stamp" id="btnSave">Save &amp; print bill</button>
+        <button class="btn ghost" id="btnSaveNoPrint">Save without printing</button>
+        <button class="btn ghost" id="btnPrint">Print current draft (not saved)</button>
+        <button class="btn ghost" id="btnClear">Clear</button>
+      </div>
+      <p class="muted" style="margin-top:9px"><b>Save &amp; print bill</b> reduces stock, assigns the number, writes the PDF to the archive and sends it straight to the printer chosen in Setup — no dialog. If the PDF step or the printer fails, the bill is still saved and its PDF is still archived; use <b>Print via browser</b> below to print it the old way instead. <b>Save without printing</b> does the same save — stock reduced, number assigned — without sending anything to the printer. Print it afterwards with <b>Print this bill</b> on the saved-bill card below.</p>
+      <div class="note" id="billSaveError" style="display:none;margin-top:10px;border-color:#eec9c9;background:#fdf0f0;color:#6b0f12">
+        <b>Save failed.</b> <span id="billSaveErrorMsg"></span> Your bill is still here — fix the issue and try again.
+      </div>
+      <div class="card" id="lastBillCard" style="display:none;margin-top:14px;border-color:var(--green)">
+        <h3 style="color:var(--green)">Last saved this session</h3>
+        <p class="muted" id="lastBillInfo"></p>
+        <div class="btnbar">
+          <button class="btn ghost sm" id="btnPrintLast">Print this bill</button>
+          <button class="btn ghost sm" id="btnPrintLastBrowser">Print via browser</button>
+          <button class="btn ghost sm" id="btnCancelLast" style="color:var(--stamp);border-color:#eec9c9">Cancel this bill</button>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="sheetwrap"><div id="billPreview"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== STOCK ==================== -->
+<section class="page" id="page-stock">
+  <h2 class="head">Stock</h2>
+  <p class="sub">One row per item. Particulars, brand, category and HSN save as you type. Price and quantity go through their own controls so every change is recorded.</p>
+
+  <div class="card">
+    <div class="row">
+      <div class="f"><label for="sSearch">Search</label><input id="sSearch" placeholder="Size, brand, product…"></div>
+      <div class="f md"><label for="sCat">Category</label><select id="sCat"></select></div>
+      <div class="f md"><label for="sBrand">Brand</label><select id="sBrand"></select></div>
+      <div class="f md"><label for="sShow">Show</label>
+        <select id="sShow">
+          <option value="all">All items</option>
+          <option value="instock">In stock only</option>
+          <option value="zero">Zero / negative stock</option>
+          <option value="nocost">Missing landing price</option>
+          <option value="nosale">No sale price</option>
+          <option value="nohsn">Missing HSN</option>
+          <option value="stillmrp">Still at MRP</option>
+          <option value="old">Bought 2023 or earlier</option>
+          <option value="archived">Archived</option>
+        </select></div>
+    </div>
+    <div class="btnbar" style="margin-top:12px">
+      <button class="btn sm" id="btnAddItem">Add item</button>
+      <button class="btn ghost sm" id="btnImport">Import from CSV</button>
+      <button class="btn ghost sm" id="btnPurImport">Import purchase batch</button>
+      <button class="btn ghost sm" id="btnExportStock">Export CSV</button>
+      <span class="muted" id="stockCount"></span>
+    </div>
+  </div>
+
+  <div class="card scroll">
+    <table id="stockTbl">
+      <thead><tr>
+        <th style="width:32px"><input type="checkbox" id="sHeadChk" title="Select all shown"></th>
+        <th style="min-width:260px">Particulars</th>
+        <th style="min-width:120px">Brand</th>
+        <th style="min-width:140px">Category</th>
+        <th style="min-width:80px">HSN</th>
+        <th style="min-width:64px">Qty</th>
+        <th style="min-width:112px">Landing ₹</th>
+        <th style="min-width:132px">Sale price ₹</th>
+        <th style="min-width:60px">GST%</th>
+        <th style="min-width:60px">Since</th>
+        <th class="num" style="min-width:84px">Landing value</th>
+        <th style="width:34px"></th>
+      </tr></thead>
+      <tbody id="stockBody"></tbody>
+    </table>
+    <div class="empty" id="stockEmpty" style="display:none">
+      No items yet. <button class="btn link" id="btnImport2">Import your stock CSV</button> or add rows one at a time.
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Bulk-assign HSN</h3>
+    <p class="muted" style="margin-top:-4px">Applies to the <b id="sSelCount">0</b> item(s) checked above — useful when a category spans more than one code (e.g. Tube / Flap: 4013 for tubes, 4012 for flaps) and a single category default in Setup can't resolve it. Leave the field blank to clear HSN on the selection instead.</p>
+    <div class="row">
+      <div class="f sm"><label for="sBulkHsn">HSN to assign</label><input id="sBulkHsn" placeholder="e.g. 4013" maxlength="8"></div>
+      <div class="f" style="flex:0 0 auto"><label>&nbsp;</label><button class="btn stamp sm" id="sBulkAssign">Assign to selected</button></div>
+    </div>
+    <div class="btnbar" style="margin-top:12px">
+      <button class="btn ghost sm" id="sSelAll">Select all shown</button>
+      <button class="btn ghost sm" id="sSelNone">Clear selection</button>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== PRICE HISTORY ==================== -->
+<section class="page" id="page-pricehist">
+  <h2 class="head">Price history</h2>
+  <p class="sub">How sale prices have moved since each item came into stock, a way to revise many at once without flattening item-level judgement, and what margin was actually realised on billed lines.</p>
+
+  <div class="card">
+    <div class="row">
+      <div class="f"><label for="pmSearch">Search</label><input id="pmSearch" placeholder="Size, brand, product…"></div>
+      <div class="f md"><label for="pmCat">Category</label><select id="pmCat"></select></div>
+      <div class="f md"><label for="pmBrand">Brand</label><select id="pmBrand"></select></div>
+      <div class="f md"><label for="pmFrom">Last revised from</label><input id="pmFrom" type="date"></div>
+      <div class="f md"><label for="pmTo">Last revised to</label><input id="pmTo" type="date"></div>
+      <div class="f" style="flex:0 0 auto"><label>&nbsp;</label>
+        <div class="chk"><input type="checkbox" id="pmMrpOnly"><label for="pmMrpOnly" class="chk">Still at MRP only</label></div>
+      </div>
+    </div>
+    <div class="btnbar" style="margin-top:12px">
+      <button class="btn ghost sm" id="pmAll">Select all shown</button>
+      <button class="btn ghost sm" id="pmNone">Clear selection</button>
+      <button class="btn ghost sm" id="pmCsv">Export CSV</button>
+      <span class="muted" id="pmSummary"></span>
+    </div>
+  </div>
+
+  <div class="card scroll">
+    <table id="pmTbl">
+      <thead><tr>
+        <th style="width:36px"><input type="checkbox" id="pmHeadChk"></th>
+        <th class="sortable" data-sort="description" style="min-width:170px">Particulars</th>
+        <th class="sortable" data-sort="brand" style="width:110px">Brand</th>
+        <th class="sortable" data-sort="category" style="width:118px">Category</th>
+        <th class="num sortable" data-sort="seed_sale" style="width:86px">Seed ₹</th>
+        <th class="num sortable" data-sort="current_sale" style="width:90px">Current ₹</th>
+        <th class="num sortable" data-sort="change_rupees" style="width:86px">Δ ₹</th>
+        <th class="num sortable" data-sort="change_pct" style="width:76px">Δ %</th>
+        <th class="num sortable" data-sort="revisions" style="width:76px">Revisions</th>
+        <th class="num sortable" data-sort="days_since_last_revision" style="width:104px">Last revised</th>
+      </tr></thead>
+      <tbody id="pmBody"></tbody>
+    </table>
+    <div class="empty" id="pmEmpty" style="display:none">Nothing matches these filters.</div>
+  </div>
+
+  <div class="card">
+    <h3>Bulk revision</h3>
+    <p class="muted" style="margin-top:-4px">Applies to the <b id="pmSelCount">0</b> item(s) selected above — sale price only, never landing price or MRP.</p>
+    <div class="row">
+      <div class="f sm"><label for="brMode">Change</label>
+        <select id="brMode"><option value="percent">Percent</option><option value="flat">Flat ₹</option></select></div>
+      <div class="f sm"><label for="brValue">Value (+/-)</label><input id="brValue" type="number" step="any" placeholder="e.g. 10 or -10"></div>
+      <div class="f md"><label for="brRevised">Items already manually revised</label>
+        <select id="brRevised"><option value="skip">Skip them</option><option value="relative">Apply relative to their current price</option></select></div>
+      <div class="f"><label for="brReason">Reason (required, recorded on every row)</label><input id="brReason" placeholder="e.g. markdown pass on ageing oil stock"></div>
+    </div>
+    <div class="btnbar" style="margin-top:12px">
+      <button class="btn ghost sm" id="brPreview">Preview</button>
+      <button class="btn stamp sm" id="brApply" disabled>Apply bulk revision</button>
+    </div>
+    <div id="brPreviewBox" style="margin-top:12px"></div>
+  </div>
+
+  <div class="card" id="lastBulkCard" style="display:none;border-color:var(--green)">
+    <h3 style="color:var(--green)">Last bulk revision this session</h3>
+    <p class="muted" id="lastBulkInfo"></p>
+    <div class="btnbar">
+      <button class="btn ghost sm" id="btnUndoBulk" style="color:var(--stamp);border-color:#eec9c9">Undo this revision</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Realised margin</h3>
+    <p class="muted" style="margin-top:-4px">Actual margin on goods sold — what each line cost when it was sold, against what was charged for it. Not theoretical margin on today's landing price. Value sold is before tax and after discount, so it lines up with the cost. Cancelled bills are left out. Same calculation as the Summary tab and the nightly email.</p>
+    <div class="row">
+      <div class="f md"><label for="rmFrom">From</label><input id="rmFrom" type="date"></div>
+      <div class="f md"><label for="rmTo">To</label><input id="rmTo" type="date"></div>
+    </div>
+    <div class="scroll" style="margin-top:12px">
+      <table>
+        <thead><tr><th>Category</th><th class="num">Units</th><th class="num">Revenue ₹</th>
+          <th class="num">Landing ₹</th><th class="num">Margin ₹</th><th class="num">Margin %</th></tr></thead>
+        <tbody id="rmBody"></tbody>
+      </table>
+    </div>
+    <p class="muted" style="margin-top:11px" id="rmNote"></p>
+  </div>
+</section>
+
+<!-- ==================== VENDOR OFFER ==================== -->
+<section class="page" id="page-offer">
+  <h2 class="head">Vendor offer sheet</h2>
+  <p class="sub">Filter live stock, set one offer rate against landing price, and print a sheet you can hand across the table. Nothing here changes stock — it is a quotation, not a sale.</p>
+
+  <div class="card">
+    <div class="row">
+      <div class="f"><label for="oVendor">Vendor / buyer</label><input id="oVendor" placeholder="Name of the party you are meeting"></div>
+      <div class="f md"><label for="oDate">Date</label><input id="oDate" type="date"></div>
+      <div class="f sm"><label for="oPct">Offer % of landing price</label><input id="oPct" type="number" step="1" value="70"></div>
+    </div>
+    <hr class="leader">
+    <div class="row">
+      <div class="f"><label for="oSearch">Search</label><input id="oSearch" placeholder="Size, brand, product…"></div>
+      <div class="f md"><label for="oCat">Category</label><select id="oCat"></select></div>
+      <div class="f md"><label for="oBrand">Brand</label><select id="oBrand"></select></div>
+      <div class="f sm"><label for="oMinQty">Min qty</label><input id="oMinQty" type="number" value="1"></div>
+      <div class="f sm"><label for="oMinVal">Min value ₹</label><input id="oMinVal" type="number" value="0"></div>
+    </div>
+    <div class="btnbar" style="margin-top:12px">
+      <button class="btn ghost sm" id="oAll">Select all shown</button>
+      <button class="btn ghost sm" id="oNone">Clear selection</button>
+      <button class="btn sm" id="oPrint">Print / Save as PDF</button>
+      <button class="btn ghost sm" id="oCsv">Export CSV</button>
+      <button class="btn ghost sm" id="oSaveOffer">Save offer to records</button>
+      <span class="muted" id="oSummary"></span>
+    </div>
+  </div>
+
+  <div class="card scroll">
+    <table>
+      <thead><tr>
+        <th style="width:36px"><input type="checkbox" id="oHeadChk"></th>
+        <th style="min-width:180px">Particulars</th>
+        <th style="width:110px">Brand</th>
+        <th style="width:118px">Category</th>
+        <th style="width:56px">Qty</th>
+        <th style="width:76px">Landing ₹</th>
+        <th class="num" style="width:96px">Landing value</th>
+        <th class="num" style="width:96px">At offer</th>
+      </tr></thead>
+      <tbody id="offerBody"></tbody>
+    </table>
+    <div class="empty" id="offerEmpty" style="display:none">Nothing matches these filters.</div>
+  </div>
+</section>
+
+<!-- ==================== SAVED BILLS ==================== -->
+<section class="page" id="page-bills">
+  <h2 class="head">Saved bills</h2>
+  <p class="sub">Reprint any bill, or cancel one to put the stock back.</p>
+  <div class="card">
+    <div class="row">
+      <div class="f"><label for="blSearch">Search</label><input id="blSearch" placeholder="Bill no. or customer"></div>
+      <div class="f md"><label for="blType">Type</label>
+        <select id="blType"><option value="">All</option><option value="EST">Estimate</option><option value="TAX">Tax invoice</option><option value="PROFORMA">Proforma invoice</option></select></div>
+      <div class="f md"><label for="blFrom">From</label><input id="blFrom" type="date"></div>
+      <div class="f md"><label for="blTo">To</label><input id="blTo" type="date"></div>
+      <div class="f" style="flex:0 0 auto"><label>&nbsp;</label>
+        <div class="btnbar">
+          <button class="btn ghost sm" id="blCsv">Export bills CSV</button>
+          <button class="btn ghost sm" id="blCsvLines">Export line-level CSV</button>
+          <button class="btn sm" id="blXlsx">Export for accountant (Excel)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="card scroll">
+    <table>
+      <thead><tr>
+        <th style="width:64px">Type</th><th style="width:96px">No.</th><th style="width:96px">Date</th>
+        <th style="min-width:150px">Customer</th><th style="width:56px">Items</th>
+        <th class="num" style="width:100px">Total ₹</th><th class="num" style="width:100px">Balance ₹</th>
+        <th style="width:230px"></th>
+      </tr></thead>
+      <tbody id="billsBody"></tbody>
+    </table>
+    <div class="empty" id="billsEmpty" style="display:none">No bills saved yet.</div>
+  </div>
+</section>
+
+<!-- ==================== OUTSTANDING ==================== -->
+<section class="page" id="page-outstanding">
+  <h2 class="head">Outstanding balances</h2>
+  <p class="sub">Who still owes money, and since when. Recording a payment here settles it against that document — the bill itself is never edited.</p>
+  <div class="card scroll">
+    <table id="outTbl">
+      <thead><tr>
+        <th class="sortable" data-sort="party_name">Party</th>
+        <th class="sortable" data-sort="number" style="width:130px">Document</th>
+        <th class="sortable" data-sort="doc_date" style="width:100px">Date</th>
+        <th class="num sortable" data-sort="total" style="width:100px">Total ₹</th>
+        <th class="num sortable" data-sort="received" style="width:100px">Received ₹</th>
+        <th class="num sortable" data-sort="balance" style="width:100px">Balance ₹</th>
+        <th class="num sortable" data-sort="days_outstanding" style="width:80px">Days</th>
+        <th style="width:130px"></th>
+      </tr></thead>
+      <tbody id="outBody"></tbody>
+    </table>
+    <div class="empty" id="outEmpty" style="display:none">Nothing outstanding — everything's been collected.</div>
+  </div>
+</section>
+
+<!-- ==================== SUMMARY ==================== -->
+<section class="page" id="page-summary">
+  <h2 class="head">Summary</h2>
+  <p class="sub">Live position as at today, alongside the opening stock loaded at set-up.</p>
+  <div class="stat" id="statRow"></div>
+  <div class="card" style="margin-top:16px" id="ledgerCard">
+    <h3>Stock ledger</h3>
+    <div id="ledgerBox" class="muted">Checking…</div>
+  </div>
+  <div class="card" id="opsHealthCard">
+    <h3>Backups &amp; email</h3>
+    <div id="opsHealthBox" class="muted">Checking…</div>
+  </div>
+  <div class="card">
+    <h3>By category</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Category</th><th class="num">Items</th><th class="num">Units</th>
+        <th class="num">Landing value ₹</th><th class="num">Sale value ₹</th><th class="num">Margin</th></tr></thead>
+      <tbody id="catBody"></tbody>
+    </table></div>
+  </div>
+  <div class="card">
+    <h3>Against the opening stock</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Group</th><th class="num">Baseline units</th><th class="num">Baseline landing ₹</th>
+        <th class="num">In app now</th><th class="num">Landing value now ₹</th><th class="num">Difference</th></tr></thead>
+      <tbody id="baseBody"></tbody>
+    </table></div>
+    <p class="muted" style="margin-top:11px">Baseline figures are the opening stock, by group, as loaded when the app was set up (in this public copy, the made-up stock from <b>scripts/seed.js</b>). Items bought or added later are not in the baseline, so this card shows how much of the opening stock is still on the shelves, not total stock on hand.</p>
+  </div>
+  <div class="card">
+    <h3>Today's margin</h3>
+    <p class="muted" style="margin-top:-4px">The same figures as tonight's summary email, from the same calculation. Value of goods sold is before tax and after discount, so it can be set against what those goods cost. This is margin on goods sold — it does not carry rent, wages or electricity.</p>
+    <div id="marginTodayBox" class="muted">Checking…</div>
+  </div>
+  <div class="card">
+    <h3>Billed this month</h3>
+    <div id="monthBox"></div>
+  </div>
+</section>
+
+<!-- ==================== MONEY WE OWE ==================== -->
+<!-- Phase 7b. Who the shop owes, how much altogether, how much has gone out
+     and what is still to pay. The operator types every entry himself —
+     nothing here is derived from a bill, and nothing else in the app reads it.
+
+     It is the Outstanding balances tab pointed the other way, and it keeps
+     that tab's words on purpose: Total ₹, Balance ₹, and Paid ₹ where that tab
+     says Received ₹. Every figure comes from GET /api/owed, which is
+     src/owed.js. The balance is never stored: it is the amount minus that
+     entry's live payments, worked out fresh on every read. -->
+<section class="page" id="page-owed">
+  <h2 class="head">Money we owe</h2>
+  <p class="sub">Suppliers and anyone else the shop owes money to. Changes save as you make them.</p>
+  <div class="card">
+    <h3>Money we owe</h3>
+    <!-- Above the table, not below it: a figure that could not be checked is
+         the first thing to say about it. -->
+    <div id="owedWarn"></div>
+    <div class="scroll">
+      <table id="owedTbl">
+        <thead><tr>
+          <th style="min-width:190px">Who</th>
+          <th class="num" style="width:105px">Total ₹</th>
+          <th class="num" style="width:105px">Paid ₹</th>
+          <th class="num" style="width:115px">Balance ₹</th>
+          <th style="min-width:150px">Note</th>
+          <th style="width:104px"></th>
+        </tr></thead>
+        <tbody id="owedBody"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="owedEmpty" style="display:none">Nothing on the list yet. Add the first one below.</div>
+    <div class="row" style="margin-top:14px">
+      <div class="f"><label for="owedNewWho">Add someone we owe</label>
+        <input id="owedNewWho" placeholder="Who is the money owed to?" maxlength="200"></div>
+      <div class="f sm"><label for="owedNewAmount">How much</label>
+        <input id="owedNewAmount" type="number" step="0.01" placeholder="0.00"></div>
+      <div class="f" style="flex:0 0 auto"><label>&nbsp;</label>
+        <button class="btn" id="owedAddBtn">Add</button></div>
+    </div>
+    <div class="chk" style="margin-top:12px">
+      <input type="checkbox" id="owedShowArchived"><label for="owedShowArchived" class="chk">Show removed entries</label>
+    </div>
+    <p class="muted" style="margin-top:11px">Everything on this card is typed in by hand, so it is only as right as what was entered — none of it comes from a bill. What is left to pay is always added up from the individual payments behind each name, never kept as a figure of its own, so it cannot drift away from them.</p>
+  </div>
+</section>
+
+<!-- ==================== SETUP ==================== -->
+<section class="page" id="page-setup">
+  <h2 class="head">Setup</h2>
+  <p class="sub">Shop details as they print on the bill, and document numbering.</p>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>Shop details</h3>
+      <div class="row"><div class="f"><label for="cName">Name</label><input id="cName"></div></div>
+      <div class="row" style="margin-top:10px"><div class="f"><label for="cTag">Tagline</label><input id="cTag"></div></div>
+      <div class="row" style="margin-top:10px"><div class="f"><label for="cAddr">Address (bill-pad, estimates)</label><input id="cAddr"></div></div>
+      <div class="row" style="margin-top:10px"><div class="f"><label for="cRegAddr">Registered address (tax invoice &amp; proforma)</label><input id="cRegAddr"></div></div>
+      <p class="muted field-hint">Deliberately separate from the bill-pad address above — use the address exactly as it appears on the GST certificate. The estimate is not a tax invoice and keeps the shop's long-standing bill-pad address; only the tax invoice and proforma print the registered address.</p>
+      <div class="row" style="margin-top:10px">
+        <div class="f"><label for="cPhone">Phone</label><input id="cPhone"></div>
+        <div class="f"><label for="cMob">Mobile</label><input id="cMob"></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div class="f"><label for="cMail">Email</label><input id="cMail"></div>
+        <div class="f"><label for="cGst">GSTIN</label><input id="cGst"></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div class="f md"><label for="cPan">PAN</label><input id="cPan"></div>
+        <div class="f"><label for="cState">State</label><input id="cState"></div>
+        <div class="f sm"><label for="cStateCode">State code</label><input id="cStateCode"></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div class="f"><label for="cMantra">Heading line</label><input id="cMantra"></div>
+        <div class="f" style="flex:0 0 auto"><label>&nbsp;</label>
+          <div class="chk"><input type="checkbox" id="cShowMantra"><label for="cShowMantra" class="chk">Print it</label></div></div>
+      </div>
+      <div class="btnbar" style="margin-top:14px">
+        <button class="btn sm" id="btnSaveSettings">Save shop details</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h3>Bank details</h3>
+        <p class="muted" style="margin-top:-4px">Prints on tax and proforma invoices. The account number is entered here only — it is never seeded or committed to the repository.</p>
+        <div class="row">
+          <div class="f"><label for="cBankName">Bank name</label><input id="cBankName"></div>
+          <div class="f"><label for="cBankBranch">Branch</label><input id="cBankBranch"></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <div class="f md"><label for="cBankIfsc">IFSC code</label><input id="cBankIfsc"></div>
+          <div class="f md"><label for="cBankAcct">Account number</label><input id="cBankAcct" placeholder="Not set"></div>
+        </div>
+        <div class="btnbar" style="margin-top:14px">
+          <button class="btn sm" id="btnSaveBank">Save bank details</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>HSN — category defaults</h3>
+        <p class="muted" style="margin-top:-4px">Used on a tax/proforma invoice line only when that item has no HSN of its own — an item's own HSN (e.g. a specific 6 or 8-digit code from its purchase invoice) always wins. HSN accepts 4, 6 or 8 digits only. Tube / Flap is left blank on purpose — it spans two codes (4013 tubes, 4012 flaps) a single default can't resolve; use the bulk-assign tool on the Stock page for those instead.</p>
+        <div class="row">
+          <div class="f sm"><label for="hsnTyre">Tyre</label><input id="hsnTyre"></div>
+          <div class="f sm"><label for="hsnTube">Tube / Flap</label><input id="hsnTube"></div>
+          <div class="f sm"><label for="hsnBatt">Battery</label><input id="hsnBatt"></div>
+          <div class="f sm"><label for="hsnOil">Oil / Lubricant</label><input id="hsnOil"></div>
+          <div class="f sm"><label for="hsnOther">Other</label><input id="hsnOther"></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <div class="f sm"><label for="hsnSummaryDepth">HSN summary depth</label>
+            <select id="hsnSummaryDepth"><option value="4">4 digits</option><option value="6">6 digits</option></select></div>
+        </div>
+        <p class="muted field-hint">How far an HSN-wise summary report rolls a stored code up, by truncation (e.g. 40114020 → 4011 at depth 4). Invoices always print the item's full stored code regardless of this setting.</p>
+        <div class="btnbar" style="margin-top:14px">
+          <button class="btn sm" id="btnSaveHsn">Save HSN defaults</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Numbering</h3>
+        <p class="muted" style="margin-top:-4px">Estimate and tax invoice numbers are allocated by the server when a bill is saved — never editable per bill. Set the estimate series' starting number once, to continue from the physical bill book.</p>
+        <div id="counterList" class="muted" style="margin:10px 0"></div>
+        <div class="row">
+          <div class="f sm"><label for="cEstStart">Next estimate no.</label><input id="cEstStart" type="number" placeholder="e.g. 7071"></div>
+          <div class="f" style="flex:0 0 auto"><label>&nbsp;</label><button class="btn ghost sm" id="btnSetEstStart">Set starting number</button></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <div class="f sm"><label for="cGstDef">Default GST %</label><input id="cGstDef" type="number"></div>
+          <div class="f" style="flex:0 0 auto"><label>&nbsp;</label><button class="btn ghost sm" id="btnSaveGstDef">Save</button></div>
+        </div>
+        <div class="note" style="margin-top:12px">
+          <b>GST rate:</b> new items default to 18%. Check the rate for each category with your
+          accountant; an item's own rate always wins, and the bill screen warns before an edited
+          rate is saved on a tax invoice.
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Printing</h3>
+        <p class="muted" style="margin-top:-4px">Pick from the printers this machine already knows about — never type a queue name. "Save &amp; print bill" prints silently to this choice; "Print via browser" stays available as a fallback if the printer or PDF step ever breaks.</p>
+        <div class="row">
+          <div class="f"><label for="cPrinter">Printer</label><select id="cPrinter"><option value="">System default</option></select></div>
+          <div class="f" style="flex:0 0 auto"><label>&nbsp;</label><button class="btn ghost sm" id="btnRefreshPrinters">Refresh list</button></div>
+        </div>
+        <div class="muted" id="printerStatus" style="margin-top:10px">Checking printer…</div>
+        <div class="btnbar" style="margin-top:14px">
+          <button class="btn sm" id="btnSavePrinter">Save printer</button>
+        </div>
+        <hr style="margin:16px 0;border:0;border-top:1px solid var(--rule)">
+        <p class="muted" style="margin-top:-4px">A5 is about half the area of A4, so a tax invoice or proforma (designed for A4) usually needs shrinking to fit one A5 page — lower means smaller type but fewer pages. The estimate is designed for A5 already and is not affected by this setting.</p>
+        <div class="row">
+          <div class="f sm"><label for="cShrinkFloor">Tax invoice shrink floor (%)</label><input id="cShrinkFloor" type="number" min="1" max="100" step="1"></div>
+          <div class="f" style="flex:0 0 auto"><label>&nbsp;</label><button class="btn ghost sm" id="btnSaveShrinkFloor">Save</button></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Backups &amp; exports</h3>
+        <p class="muted" style="margin-top:-4px">A nightly SQLite snapshot runs automatically at 19:30 (or as soon as the laptop is next on during shop hours, if a day was missed) — 30 daily copies plus 12 monthly ones are kept. A CSV export of stock, price history, bills and payments runs weekly on Sunday, the same way.</p>
+        <div class="row">
+          <div class="f"><label for="cBackupDir">Backup folder</label><input id="cBackupDir" placeholder="Auto-detected (OneDrive/iCloud) — leave blank"></div>
+          <div class="f" style="flex:0 0 auto"><label>&nbsp;</label><button class="btn ghost sm" id="btnSaveBackupDir">Save</button></div>
+        </div>
+        <p class="muted field-hint" id="backupDirEffective"></p>
+        <div class="btnbar" style="margin-top:12px">
+          <button class="btn sm" id="btnBackupNow">Back up now</button>
+          <button class="btn ghost sm" id="btnExportNow">Run weekly export now</button>
+        </div>
+        <div class="muted" id="backupStatusBox" style="margin-top:12px"></div>
+      </div>
+
+      <div class="card">
+        <h3>Daily summary email</h3>
+        <p class="muted" style="margin-top:-4px">Sent every night at 20:00 — bills, payments, stock and money owed, in plain language. The Gmail <b>app password</b> goes here, never the account password — it is stored only in this database, never in the repository.</p>
+        <div class="row">
+          <div class="f"><label for="cSmtpEmail">Sender Gmail address</label><input id="cSmtpEmail" type="email" placeholder="you@gmail.com"></div>
+          <div class="f"><label for="cSmtpPass">App password</label><input id="cSmtpPass" type="password" placeholder="16-character app password" autocomplete="new-password"></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <div class="f sm"><label for="cRecip1">Recipient 1</label><input id="cRecip1" type="email"></div>
+          <div class="f sm"><label for="cRecip2">Recipient 2</label><input id="cRecip2" type="email"></div>
+          <div class="f sm"><label for="cRecip3">Recipient 3</label><input id="cRecip3" type="email"></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <div class="f sm"><label for="cAttachBackup">Attach backup</label>
+            <select id="cAttachBackup"><option value="daily">Every night</option><option value="weekly">Sundays only</option><option value="never">Never</option></select></div>
+        </div>
+        <div class="btnbar" style="margin-top:14px">
+          <button class="btn sm" id="btnSaveEmail">Save email settings</button>
+          <button class="btn ghost sm" id="btnTestEmail">Send test email now</button>
+        </div>
+        <div class="muted" id="emailStatusBox" style="margin-top:12px"></div>
+      </div>
+
+      <div class="card">
+        <h3>About</h3>
+        <p class="muted" id="buildStamp" style="margin-top:-4px"></p>
+        <div class="btnbar" style="margin-top:12px">
+          <button class="btn ghost sm" id="btnRestartSetup" style="display:none">Restart Counter Desk</button>
+        </div>
+        <p class="muted" id="restartNote" style="margin-top:8px"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+</div><!-- /wrap -->
+</div><!-- /shell -->
+
+<!-- import modal -->
+<div class="modal" id="impModal"><div class="box">
+  <h2 class="head">Import stock from CSV</h2>
+  <p class="sub">Export one sheet at a time from your Excel file as CSV, then paste it below or choose the file. Match the columns, check the preview, import.</p>
+  <div class="btnbar" style="margin-bottom:10px">
+    <input type="file" id="impFile" accept=".csv,text/csv">
+  </div>
+  <textarea id="impText" rows="6" placeholder="…or paste CSV rows here, including the header row"></textarea>
+  <div class="btnbar" style="margin-top:10px"><button class="btn sm" id="impParse">Read columns</button></div>
+  <div id="impMap" style="display:none;margin-top:14px"></div>
+  <div id="impPrev" style="margin-top:12px"></div>
+  <div class="btnbar" style="margin-top:16px">
+    <button class="btn stamp" id="impGo" style="display:none">Import rows</button>
+    <button class="btn ghost" id="impClose">Close</button>
+  </div>
+</div></div>
+
+<!-- purchase batch import modal -->
+<div class="modal" id="purImpModal"><div class="box" style="max-width:820px">
+  <h2 class="head">Import purchase batch</h2>
+  <p class="sub">Search and add items the same way you bill them — one vendor invoice at a time. Nothing is written until you click Import.</p>
+  <div class="row">
+    <div class="f"><label for="purVendor">Vendor name</label><input id="purVendor" placeholder="Vendor / supplier"></div>
+    <div class="f md"><label for="purDate">Purchase date</label><input id="purDate" type="date"></div>
+    <div class="f md"><label for="purInvoice">Purchase invoice no.</label><input id="purInvoice" placeholder="Vendor's invoice number"></div>
+  </div>
+  <hr class="leader">
+
+  <div class="picker">
+    <input id="purPick" placeholder="Search stock — size, brand, product…" autocomplete="off" style="font-size:15px;padding:11px 12px">
+    <div class="results" id="purPickRes" style="display:none"></div>
+  </div>
+
+  <div class="card" id="purNewItemForm" style="display:none;margin-top:10px;background:var(--paper)">
+    <h3 style="font-size:12px;letter-spacing:.13em;text-transform:uppercase;color:var(--ink-soft);margin:0 0 10px">Add as a new item</h3>
+    <div class="row">
+      <div class="f"><label for="purNewDesc">Description</label><input id="purNewDesc"></div>
+      <div class="f md"><label for="purNewCat">Category</label><select id="purNewCat"></select></div>
+      <div class="f sm"><label for="purNewHsn">HSN</label><input id="purNewHsn"></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <div class="f sm"><label for="purNewQty">Quantity</label><input id="purNewQty" type="number" step="any" value="1" style="font-size:15px;padding:10px"></div>
+      <div class="f sm"><label for="purNewRate">Landing price</label><input id="purNewRate" type="number" step="any" style="font-size:15px;padding:10px"></div>
+      <div class="f sm"><label for="purNewSale">Sale price</label><input id="purNewSale" type="number" step="any" placeholder="Optional" style="font-size:15px;padding:10px"></div>
+      <div class="f" style="flex:0 0 auto"><label>&nbsp;</label>
+        <div class="btnbar">
+          <button class="btn stamp sm" id="purNewAdd">Add line</button>
+          <button class="btn ghost sm" id="purNewCancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+    <p class="muted field-hint">What you paid the vendor per unit.</p>
+  </div>
+
+  <div class="scroll" style="margin-top:14px">
+    <table id="purLineTbl">
+      <thead><tr><th>Particulars</th><th style="width:110px">Qty</th><th style="width:130px">Landing price</th><th class="num" style="width:120px">Value</th><th style="width:34px"></th></tr></thead>
+      <tbody id="purLineBody"></tbody>
+    </table>
+  </div>
+  <p class="muted" id="purLineSummary" style="margin-top:8px">No lines yet.</p>
+
+  <div class="btnbar" style="margin-top:16px">
+    <button class="btn stamp" id="purLineGo">Import batch</button>
+    <button class="btn ghost" id="purClose">Close</button>
+  </div>
+
+  <p style="margin-top:16px;padding-top:14px;border-top:1px solid var(--rule-soft)">
+    <a href="#" id="purCsvToggle" class="btn quiet" style="text-decoration:underline;font-size:12.5px">Paste CSV instead</a>
+  </p>
+  <div id="purCsvSection" style="display:none;margin-top:10px">
+    <div class="btnbar" style="margin-bottom:10px">
+      <input type="file" id="purFile" accept=".csv,text/csv">
+    </div>
+    <textarea id="purText" rows="6" placeholder="…or paste CSV rows here, including the header row — description, HSN, quantity, landing price, GST%"></textarea>
+    <div class="btnbar" style="margin-top:10px"><button class="btn sm" id="purParse">Read columns</button></div>
+    <div id="purMap" style="display:none;margin-top:14px"></div>
+    <div id="purPrev" style="margin-top:12px"></div>
+    <div class="btnbar" style="margin-top:16px">
+      <button class="btn stamp" id="purGo" style="display:none">Import CSV batch</button>
+    </div>
+  </div>
+</div></div>
+
+<!-- stock adjustment modal -->
+<div class="modal" id="adjModal"><div class="box" style="max-width:420px">
+  <h2 class="head">Adjust stock</h2>
+  <p class="sub" id="adjItemName"></p>
+  <div class="row">
+    <div class="f"><label for="adjKind">Reason</label>
+      <select id="adjKind">
+        <option value="">Choose a reason</option>
+        <option value="correction">Correction (recount)</option>
+        <option value="damage">Damage</option>
+        <option value="writeoff">Write-off</option>
+        <option value="personal_use">Personal use</option>
+        <option value="adjust">Other adjustment</option>
+      </select>
+    </div>
+    <div class="f sm"><label for="adjDelta">Change (+/-)</label><input id="adjDelta" type="number" step="any"></div>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <div class="f"><label for="adjNote">Note</label><input id="adjNote" placeholder="Optional detail"></div>
+  </div>
+  <p class="muted err" id="adjNeedReason" style="display:none;margin-top:10px">Choose a reason before applying this change.</p>
+  <div class="note" id="adjSaleWarning" style="display:none;margin-top:10px">Reducing stock here does not record a sale. If these goods were sold, cancel this and make a bill instead — the bill records the sale and reduces the stock by itself. Only adjust here for damage, a return, or a stock-count correction.</div>
+  <div class="btnbar" style="margin-top:16px">
+    <button class="btn stamp" id="adjGo">Apply</button>
+    <button class="btn ghost" id="adjClose">Cancel</button>
+  </div>
+</div></div>
+
+<!-- record payment modal -->
+<div class="modal" id="payModal"><div class="box" style="max-width:420px">
+  <h2 class="head">Record payment</h2>
+  <p class="sub" id="payDocInfo"></p>
+  <div class="row">
+    <div class="f sm"><label for="payMode">Mode</label>
+      <select id="payMode">
+        <option value="cash">Cash</option>
+        <option value="upi">UPI</option>
+        <option value="bank">Bank (NEFT/RTGS/cheque)</option>
+        <option value="card">Card</option>
+        <option value="finance">Finance (EMI)</option>
+        <option value="other">Other</option>
+      </select>
+    </div>
+    <div class="f sm"><label for="payAmount">Amount received</label><input id="payAmount" type="number" step="0.01"></div>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <div class="f"><label for="payReference">Reference</label><input id="payReference" placeholder="Optional — UPI ref, cheque no., last 4 digits"></div>
+    <div class="f sm"><label for="payDate">Received date</label><input id="payDate" type="date"></div>
+  </div>
+  <div class="btnbar" style="margin-top:16px">
+    <button class="btn stamp" id="payGo">Record payment</button>
+    <button class="btn ghost" id="payClose">Cancel</button>
+  </div>
+</div></div>
+
+<!-- money we owe: one name opened out (Phase 7b) -->
+<!-- One modal, not two. It carries the three figures, the form for recording a
+     payment, and every payment already made with an Undo beside each — so the
+     card behind it stays at the four columns the phase was specified as, and
+     "open this name, see what has gone out, add another" is one place rather
+     than a record dialog and a separate history dialog. The field labels
+     mirror #payModal above with the money direction reversed: Amount paid for
+     Amount received, Paid on for Received date. -->
+<div class="modal" id="owedModal"><div class="box" style="max-width:560px">
+  <h2 class="head" id="owedWho">—</h2>
+  <p class="sub" id="owedSummary"></p>
+
+  <h4 style="margin:4px 0 8px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--slate)">Record a payment</h4>
+  <div class="row">
+    <div class="f sm"><label for="owedPayMode">Mode</label>
+      <select id="owedPayMode">
+        <option value="cash">Cash</option>
+        <option value="upi">UPI</option>
+        <option value="bank">Bank (NEFT/RTGS/cheque)</option>
+        <option value="card">Card</option>
+        <option value="finance">Finance (EMI)</option>
+        <option value="other">Other</option>
+      </select>
+    </div>
+    <div class="f sm"><label for="owedPayAmount">Amount paid</label><input id="owedPayAmount" type="number" step="0.01"></div>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <div class="f"><label for="owedPayReference">Reference</label><input id="owedPayReference" placeholder="Optional — cheque no., UPI ref, last 4 digits"></div>
+    <div class="f sm"><label for="owedPayDate">Paid on</label><input id="owedPayDate" type="date"></div>
+  </div>
+  <div class="btnbar" style="margin-top:14px">
+    <button class="btn stamp" id="owedPayGo">Record payment</button>
+  </div>
+
+  <h4 style="margin:20px 0 8px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--slate)">Payments made</h4>
+  <div class="scroll"><table>
+    <thead><tr>
+      <th style="width:96px">Date</th>
+      <th class="num" style="width:96px">Amount ₹</th>
+      <th>How</th>
+      <th style="width:84px"></th>
+    </tr></thead>
+    <tbody id="owedPayBody"></tbody>
+  </table></div>
+  <div class="empty" id="owedPayEmpty" style="display:none">Nothing paid to this name yet.</div>
+
+  <!-- Remove sits here rather than on the row: taking a
+       name off this list may be taking a record of tens of thousands of rupees
+       off it, so the button belongs where the payments behind it are already on
+       screen. Pushed to the far end of the bar, away from Close. -->
+  <div class="btnbar" style="margin-top:16px">
+    <button class="btn ghost" id="owedClose">Close</button>
+    <button class="btn ghost sm" id="owedArchive" style="margin-left:auto">Remove</button>
+  </div>
+</div></div>
+
+<!-- price history drawer -->
+<div class="modal" id="phModal"><div class="box" style="max-width:540px">
+  <h2 class="head" id="phTitle">Price history</h2>
+  <p class="sub" id="phSub"></p>
+  <div id="phSpark"></div>
+  <div class="scroll"><table>
+    <thead><tr><th>Date</th><th class="num">Old ₹</th><th class="num">New ₹</th><th>Source</th><th>Reason</th></tr></thead>
+    <tbody id="phBody"></tbody>
+  </table></div>
+  <div class="btnbar" style="margin-top:16px"><button class="btn ghost" id="phClose">Close</button></div>
+</div></div>
+
+<!-- print surfaces -->
+<div class="printable printable-bill" id="printBill"></div>
+<div class="printable printable-list" id="printList"></div>
+<div class="toast" id="toast"></div>
+
+<script src="/lib/shared.js"></script>
+<script src="/lib/dayCloseUI.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+{
+  "name": "counter-desk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Counter Desk: a local billing, stock and day-close app for a small retail counter (Node.js, Express, SQLite)",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "migrate": "node src/migrate.js",
+    "seed": "node scripts/seed.js",
+    "backup": "node scripts/backup.js",
+    "restore": "node scripts/restore.js",
+    "setup": "node scripts/setup.js",
+    "supervise": "node scripts/supervisor.js",
+    "stop": "node scripts/stopServer.js",
+    "check-gst": "node scripts/check-gst-rates.js",
+    "check-stock": "node scripts/check-stock.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.0.3",
+    "exceljs": "^4.4.0",
+    "express": "^4.21.2",
+    "nodemailer": "^9.0.5",
+    "pdf-to-printer": "^5.8.0",
+    "puppeteer-core": "^25.5.0"
+  },
+  "license": "UNLICENSED"
+}
