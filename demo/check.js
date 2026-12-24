@@ -12,7 +12,8 @@ const { execFileSync } = require("child_process");
 const puppeteer = require("puppeteer-core");
 
 const OUT = process.env.OUT || fs.mkdtempSync(path.join(os.tmpdir(), "desk-demo-"));
-const PAGE = "file://" + path.join(__dirname, "dist", "index.html");
+const DIST = path.join(__dirname, "dist");
+const PAGE = "file://" + path.join(DIST, "demo", "index.html");
 let failed = 0;
 const check = (name, ok, detail = "") => {
   if (!ok) failed++;
@@ -138,6 +139,19 @@ const squash = (s) => s.replace(/\s+/g, "");
   check("settings, backup, e-mail, restart and printing are refused", rest.off.every((s) => s === 403), rest.off.join(" "));
   check("the page cannot reach the network", rest.outside === "refused" && !requests.length, requests.join(" "));
   check("no script errors", !errors.length, errors.join(" | "));
+
+  /* 6. the landing page */
+  await page.goto("file://" + path.join(DIST, "index.html"));
+  const landing = await page.evaluate(async () => {
+    for (const i of document.images) i.loading = "eager";
+    await Promise.allSettled([...document.images].map((i) => i.decode()));
+    return {
+      broken: [...document.images].filter((i) => !i.naturalWidth).map((i) => i.src),
+      links: [...document.links].map((a) => a.getAttribute("href")).filter((h) => !/^https:/.test(h)),
+    };
+  });
+  const dead = landing.links.filter((h) => !fs.existsSync(path.join(DIST, h, h.endsWith("/") ? "index.html" : "")));
+  check("landing page: pictures load and its links to the demo work", !landing.broken.length && landing.links.length > 0 && !dead.length && !requests.length, JSON.stringify([landing.broken, dead, requests]));
 
   await browser.close();
   console.log(`${failed ? `${failed} check(s) failed` : "all checks passed"}; files in ${OUT}`);

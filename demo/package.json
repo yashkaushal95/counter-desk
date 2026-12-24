@@ -4,7 +4,8 @@
   "description": "Counter Desk running entirely in the browser on made-up data",
   "scripts": {
     "build": "node build.js",
-    "check": "node check.js"
+    "check": "node check.js",
+    "publish": "node publish.js"
   },
   "license": "UNLICENSED",
   "devDependencies": {

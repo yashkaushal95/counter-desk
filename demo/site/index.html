@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Counter Desk: from paper bill books to one screen</title>
+<meta name="description" content="A small auto-parts shop billed from paper books and kept stock in a spreadsheet. Counter Desk replaced both with one screen. Try it in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Counter Desk: from paper bill books to one screen">
+<meta property="og:description" content="Estimates, GST invoices and stock on a small shop's own laptop. Try the demo in your browser, on made-up data.">
+<meta property="og:url" content="https://yashkaushal95.github.io/counter-desk/">
+<meta property="og:image" content="https://yashkaushal95.github.io/counter-desk/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%231a2a52'/%3E%3Cpath d='M9 10h14M9 16h14M9 22h8' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+/* The look comes from a shop's bill book: a white slip in navy ink, a red
+   stamped number, and the pink and yellow carbon copies underneath. */
+@font-face{font-family:Khand;font-weight:600;src:url(fonts/khand-600.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Hind;font-weight:400;src:url(fonts/hind-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Hind;font-weight:600;src:url(fonts/hind-600.woff2) format("woff2");font-display:swap}
+:root{--ink:#1a2a52;--pink:#f8d3da;--yellow:#fde79c;--stamp:#b3202a;--rule:#b9c0d2;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:400 18px/1.6 Hind,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+h1,h2{font-family:Khand,"Arial Narrow",sans-serif;font-weight:600;margin:0;text-wrap:balance}
+h1{font-size:clamp(46px,7.2vw,88px);line-height:.92}
+h2{font-size:clamp(34px,4.2vw,48px);line-height:1}
+p{margin:0}
+a{color:inherit;text-underline-offset:4px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.in{max-width:1160px;margin:0 auto;padding-inline:24px}
+.try{display:inline-block;background:var(--stamp);color:#fff;font-weight:600;font-size:19px;line-height:1;text-decoration:none;padding:17px 26px 14px;border-radius:4px}
+.try:hover{background:#94161f}
+
+header{background:var(--pink);padding-block:22px 76px;overflow:hidden}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:20px}
+.top b{font:600 26px/1 Khand,"Arial Narrow",sans-serif}
+.hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:64px;align-items:center;margin-top:60px}
+.hero p{max-width:33em;margin-top:26px;font-size:19px}
+.act{display:flex;flex-wrap:wrap;align-items:center;gap:16px 26px;margin-top:32px}
+.hero .note{font-size:16px;margin-top:14px}
+
+.slip{position:relative;background:#fff;padding:26px 26px 20px;box-shadow:0 1px 0 rgba(26,42,82,.25)}
+.slip::before{content:"";position:absolute;z-index:-1;inset:0;background:var(--yellow);transform:rotate(3deg) translate(10px,12px)}
+.book{position:relative;z-index:0}
+.slip .head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-bottom:1.5px solid var(--ink);padding-bottom:12px}
+.slip h2{font-size:30px}
+.no{font:700 34px/1 Georgia,"Times New Roman",serif;color:var(--stamp);transform:rotate(-3deg);letter-spacing:.04em;white-space:nowrap}
+.slip table{width:100%;border-collapse:collapse;font-size:17px;line-height:1.35}
+.slip th{font-weight:600;text-align:left;padding:10px 0 6px;border-bottom:1px solid var(--ink)}
+.slip td{padding:9px 0 7px;border-bottom:1px dotted var(--rule)}
+.slip tr>:last-child{text-align:right;white-space:nowrap;padding-left:16px;font-variant-numeric:tabular-nums}
+.slip td:last-child{font-weight:600}
+.slip small{display:block;margin-top:12px;font-size:15px;line-height:1.4}
+
+section{padding-block:84px 0}
+.who{margin:34px 0 0;border-top:1.5px solid var(--ink)}
+.who div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px 40px;padding:22px 0 20px;border-bottom:1px solid var(--rule)}
+.who dt{font-weight:600;font-size:20px}
+.who dd{margin:0;max-width:40em}
+figure{margin:0}
+figure img{display:block;width:100%;height:auto;border:1px solid var(--rule)}
+figcaption{margin-top:12px;font-size:17px;max-width:36em}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:44px 32px;margin-top:34px}
+.shots figure:first-child{grid-column:1/-1}
+.made{margin-top:28px;font-size:16px}
+
+.end{background:var(--ink);color:#fff;margin-top:96px;padding-block:72px 40px}
+.end :focus-visible{outline-color:#fff}
+.end p{max-width:34em;margin-top:16px}
+footer{margin-top:64px;padding-top:20px;border-top:1px solid rgba(255,255,255,.3);font-size:16px;display:flex;flex-wrap:wrap;gap:8px 28px}
+
+@media(max-width:860px){
+  .hero{grid-template-columns:minmax(0,1fr);gap:56px;margin-top:40px}
+  .slip{margin-right:12px}
+  header{padding-bottom:64px}
+}
+@media(max-width:600px){
+  body{font-size:17px}
+  .in{padding-inline:20px}
+  .shots,.who div{grid-template-columns:minmax(0,1fr)}
+  .slip{padding-inline:20px}
+  section{padding-top:64px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="in">
+    <div class="top"><b>Counter Desk</b><a href="https://github.com/yashkaushal95/counter-desk">See the code</a></div>
+    <div class="hero">
+      <div>
+        <h1>From paper bill books to one screen at the counter</h1>
+        <p>A small auto-parts shop in India billed its customers from paper books and kept its stock in a spreadsheet updated by hand. An accountant came every few months to reconcile the books. Counter Desk replaced the paper with estimates, GST invoices and stock on the shop's own laptop, simple enough for the owner to run at the counter.</p>
+        <div class="act"><a class="try" href="demo/">Try the demo</a><a href="https://github.com/yashkaushal95/counter-desk#readme">Read the case study</a></div>
+        <p class="note">Runs in your browser on made-up data. Nothing to install.</p>
+      </div>
+      <div class="book"><div class="slip">
+        <div class="head"><h2>In use at the shop</h2><span class="no">No. 383</span></div>
+        <table>
+          <thead><tr><th scope="col">Particulars</th><th scope="col">Qty</th></tr></thead>
+          <tbody>
+            <tr><td>Bills made in eight weeks</td><td>383</td></tr>
+            <tr><td>Days it was used, out of 57</td><td>48</td></tr>
+            <tr><td>Days from first code to first real bill</td><td>6</td></tr>
+            <tr><td>Print jobs confirmed, out of 385</td><td>352</td></tr>
+            <tr><td>Backups run, none failed</td><td>668</td></tr>
+            <tr><td>Hours freed in a nine-hour day*</td><td>about 4</td></tr>
+          </tbody>
+        </table>
+        <small>* The shop's own estimate. The app does not measure it. Everything else comes from the app's records.</small>
+      </div></div>
+    </div>
+  </div>
+</header>
+
+<main class="in">
+  <section>
+    <h2>Who uses it</h2>
+    <dl class="who">
+      <div><dt>The owner, at the counter</dt><dd>One screen, opened from a desktop icon: estimates, GST tax invoices with HSN codes, discounts, split payments and cancellations. One click saves the bill, files a PDF and prints it. The handbook is on paper, in English and Hindi.</dd></div>
+      <div><dt>The accountant</dt><dd>An Excel workbook of bills for any range of dates. It carries no cost prices, because it leaves the shop. Tally stays the book of record.</dd></div>
+      <div><dt>Whoever looks after the app</dt><dd>A nightly list of things to check, written about documents and never about people. It does not go to the person at the counter.</dd></div>
+    </dl>
+  </section>
+
+  <section>
+    <h2>What it looks like</h2>
+    <div class="shots">
+      <figure><img src="img/bill.jpg" width="1700" height="1063" alt="The Make a bill screen: a form on the left and a live tax invoice on the right"><figcaption>Making a bill. The invoice on the right is what prints.</figcaption></figure>
+      <figure><img src="img/saved.jpg" width="1472" height="992" loading="lazy" alt="The Saved bills screen: a list of bills with totals and balances"><figcaption>Saved bills, each with what is still owed.</figcaption></figure>
+      <figure><img src="img/prices.jpg" width="1472" height="992" loading="lazy" alt="The Price history screen: items with their first price, current price and change"><figcaption>Price history. Every change is kept.</figcaption></figure>
+    </div>
+    <p class="made">Every name, price and bill in these pictures is made up.</p>
+  </section>
+</main>
+
+<div class="end"><div class="in">
+  <h2>Make a GST invoice yourself</h2>
+  <p>The demo can fill in a sample bill for you. Choose how it was paid, and it makes the PDF.</p>
+  <div class="act"><a class="try" href="demo/">Try the demo</a><a href="https://github.com/yashkaushal95/counter-desk#readme">Read the case study</a></div>
+  <footer><span>A project by <a href="https://github.com/yashkaushal95">Yash Kaushal</a></span><span>The code is published to show the work. All rights reserved.</span></footer>
+</div></div>
+
+</body>
+</html>

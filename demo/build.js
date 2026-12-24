@@ -1,6 +1,7 @@
 "use strict";
-// Puts the whole demo into one file, dist/index.html: the app's page, styles
+// Puts the whole demo into one file, dist/demo/index.html: the app's page, styles
 // and scripts as they are in public/, and its server bundled for the browser.
+// The landing page in site/ goes in front of it.
 const fs = require("fs");
 const path = require("path");
 const esbuild = require("esbuild");
@@ -65,7 +66,11 @@ const inline = (code) => `<script>${code.replace(/<\/(script)/gi, "<\\/$1")}</sc
   html = swap(html, '<script src="/lib/dayCloseUI.js"></script>', inline(scripts[2]));
   html = swap(html, '<script src="/app.js"></script>', scripts.slice(3).map(inline).join("\n"));
 
-  fs.mkdirSync(path.join(__dirname, "dist"), { recursive: true });
-  fs.writeFileSync(path.join(__dirname, "dist", "index.html"), html);
-  console.log(`dist/index.html: ${(Buffer.byteLength(html) / 1048576).toFixed(2)} MB, ${(require("zlib").gzipSync(html).length / 1048576).toFixed(2)} MB compressed`);
+  const dist = path.join(__dirname, "dist");
+  fs.rmSync(dist, { recursive: true, force: true });
+  fs.cpSync(path.join(__dirname, "site"), dist, { recursive: true });
+  fs.mkdirSync(path.join(dist, "demo"));
+  fs.writeFileSync(path.join(dist, "demo", "index.html"), html);
+  fs.writeFileSync(path.join(dist, ".nojekyll"), ""); // tells GitHub Pages to serve the files as they are
+  console.log(`dist/demo/index.html: ${(Buffer.byteLength(html) / 1048576).toFixed(2)} MB, ${(require("zlib").gzipSync(html).length / 1048576).toFixed(2)} MB compressed`);
 })().catch((err) => { console.error(err.message || err); process.exit(1); });
