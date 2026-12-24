@@ -33,7 +33,7 @@ function settingValue(key) {
 // Windows deployment: a Mac iCloud path ("/Users/.../Mobile Documents/...")
 // survived the database transplant, and since Node resolves a leading "/" on
 // Windows against the current drive root instead of rejecting it, the next
-// backup silently succeeded — into C:\Users\apple\...\Backups instead of
+// backup silently succeeded — into C:\Users\<name>\...\Backups instead of
 // OneDrive.
 function looksLikeOwnPlatformPath(p) {
   return process.platform === "win32"

@@ -31,6 +31,10 @@ At the first shop, the alternative was paper bill books and a spreadsheet, with 
 | ![Saved bills](docs/screenshots/saved-bills.png) | ![A5 tax invoice render](docs/screenshots/tax-invoice-a5.png) |
 | ![Summary](docs/screenshots/summary.png) | ![Stock](docs/screenshots/stock.png) |
 
+## Try it in a browser
+
+`demo/` builds the whole app into one HTML file that runs in the browser on made-up data: no server, no install, and nothing typed into it leaves the page. It runs this repository's own server code, on SQLite compiled to WebAssembly. Printing, e-mail, backups, restarts and changes to Setup are off, and every bill is marked as a sample. See [demo/README.md](demo/README.md).
+
 ## Proven in use
 
 These figures come from the app's own database, logs and git history at the first deployment.
@@ -118,6 +122,7 @@ Shop name, addresses, GSTIN, bank details, printer and email settings are all en
 - **`public/`.** The whole counter interface, served from `/`.
 - **`scripts/`.** Seed, set-up, supervisor, start and stop, backup, restore and checks.
 - **`migrations/`.** Numbered SQL migrations, applied at start-up.
+- **`demo/`.** The browser demo: stand-ins for the parts that need a computer, the made-up trading data and the build.
 
 This repository is a cleaned copy of the deployed app:
 

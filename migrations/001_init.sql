@@ -48,7 +48,7 @@ CREATE TABLE stock_moves (
 CREATE TABLE documents (
   id                 TEXT PRIMARY KEY,
   kind               TEXT NOT NULL CHECK (kind IN ('EST','TAX','PROFORMA')),
-  number             TEXT NOT NULL UNIQUE,  -- "7071"  |  "AM/26-27/0001"
+  number             TEXT NOT NULL UNIQUE,  -- "1001"  |  "CD/2026-27/0001"
   fy                 TEXT NOT NULL,         -- "2026-27"
   doc_date           TEXT NOT NULL,
   party_name TEXT, party_address TEXT, party_gstin TEXT,
