@@ -1,6 +1,6 @@
 # Counter Desk in the browser
 
-A demo of the app on made-up data. `npm run build` writes one file, `dist/index.html`. It runs from any static host, or by opening the file.
+The [landing page](https://yashkaushal95.github.io/counter-desk/) and the [demo](https://yashkaushal95.github.io/counter-desk/demo/) of the app, on made-up data. `npm run build` writes both to `dist/`: the landing page at the top, and the whole app in one file, `dist/demo/index.html`. They run from any static host, or by opening the files.
 
 ## How it works
 
@@ -9,6 +9,7 @@ A demo of the app on made-up data. `npm run build` writes one file, `dist/index.
 - `seed.js` makes about five weeks of trading, ending on the day of the visit, through the app's own API.
 - `pdf.js` writes the A5 PDF from the app's own print layout, as real text.
 - `ui.js` adds the bar at the top and the notes where a part is off.
+- `site/` is the landing page, copied as it is.
 
 ## What is off
 
@@ -29,14 +30,12 @@ npm run check   # needs Google Chrome, pdftotext, and python3 with openpyxl
 
 ## Put it online
 
-Firebase Hosting's free Spark plan is enough, because the demo is one static file. Use a project with no other website on it: a deploy goes to the project's default site and takes the place of what is there. New projects start without a Hosting site, so create one first. Its ID becomes the address, `SITE-ID.web.app`.
+GitHub Pages serves the `gh-pages` branch, which holds a copy of `dist/` and nothing else. Merging to `main` does not change the live site. To update it, build, run the checks, then:
 
 ```bash
-npx firebase-tools login
-npx firebase-tools hosting:sites:create SITE-ID --project PROJECT-ID
-npx firebase-tools deploy --only hosting --project PROJECT-ID
+npm run publish
 ```
 
 ## Licences
 
-The demo includes [sql.js](https://github.com/sql-js/sql.js) (MIT) and [ExcelJS](https://github.com/exceljs/exceljs) (MIT), and cut-down copies of the Arimo and Tinos fonts (SIL Open Font License, `fonts/OFL.txt`).
+The demo includes [sql.js](https://github.com/sql-js/sql.js) (MIT) and [ExcelJS](https://github.com/exceljs/exceljs) (MIT), and cut-down copies of the Arimo and Tinos fonts (SIL Open Font License, `fonts/OFL.txt`). The landing page uses Khand and Hind (the same licence, `site/fonts/OFL.txt`).

@@ -4,6 +4,8 @@ Billing, stock and end-of-day control for small retailers who sell across a coun
 
 Proven in daily use at an auto-parts retail counter in India, where it replaced paper bill books and a hand-kept stock spreadsheet.
 
+**[Try the demo in your browser](https://yashkaushal95.github.io/counter-desk/demo/)**, on made-up data. Nothing to install.
+
 ![Making a bill, with the live A5 preview](docs/screenshots/make-a-bill.png)
 
 ## Who it is for
@@ -33,7 +35,7 @@ At the first shop, the alternative was paper bill books and a spreadsheet, with 
 
 ## Try it in a browser
 
-`demo/` builds the whole app into one HTML file that runs in the browser on made-up data: no server, no install, and nothing typed into it leaves the page. It runs this repository's own server code, on SQLite compiled to WebAssembly. Printing, e-mail, backups, restarts and changes to Setup are off, and every bill is marked as a sample. See [demo/README.md](demo/README.md).
+The [live demo](https://yashkaushal95.github.io/counter-desk/demo/) is the whole app in one HTML file, built from `demo/`. It runs in the browser on made-up data: no server, no install, and nothing typed into it leaves the page. It runs this repository's own server code, on SQLite compiled to WebAssembly. Printing, e-mail, backups, restarts and changes to Setup are off, and every bill is marked as a sample. See [demo/README.md](demo/README.md).
 
 ## Proven in use
 
@@ -122,7 +124,7 @@ Shop name, addresses, GSTIN, bank details, printer and email settings are all en
 - **`public/`.** The whole counter interface, served from `/`.
 - **`scripts/`.** Seed, set-up, supervisor, start and stop, backup, restore and checks.
 - **`migrations/`.** Numbered SQL migrations, applied at start-up.
-- **`demo/`.** The browser demo: stand-ins for the parts that need a computer, the made-up trading data and the build.
+- **`demo/`.** The browser demo and its landing page: stand-ins for the parts that need a computer, the made-up trading data and the build.
 
 This repository is a cleaned copy of the deployed app:
 
