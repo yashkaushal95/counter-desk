@@ -1,0 +1,39 @@
+/* The demo's own additions. The app's stylesheet is public/style.css. */
+.demobar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 16px;background:#1a2a52;color:#fff;font-size:13px}
+.demobar span{flex:1 1 320px}
+.demobar button{background:#fff;color:#1a2a52;border:0;border-radius:6px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer}
+.demobar button:focus-visible{outline:3px solid #f0b429;outline-offset:2px}
+.demobox{max-width:560px}
+.demobox h2{margin:0 0 10px;font-size:19px}
+.demobox p{margin:0 0 12px;line-height:1.5}
+.demobox a:not(.btn){color:inherit}
+.demobox a.btn{text-decoration:none;display:inline-block}
+#demoActions{display:contents}
+.demolist{margin:0 0 14px;padding-left:20px;line-height:1.5}
+.demolist li{margin-bottom:7px}
+.demomail{max-height:50vh;overflow:auto;white-space:pre-wrap;background:#f6f4ec;border-radius:8px;padding:12px;font-size:12.5px;line-height:1.5}
+.demonote{background:#fdf3d7;border-radius:8px;padding:10px 14px;margin:0 0 14px;font-size:13px}
+#page-setup>[inert]{opacity:.65}
+/* Every bill on screen or paper says what it is. pdf.js does the same for the PDF. */
+.inv,.sheet{position:relative}
+.inv::after,.sheet::after{content:"SAMPLE";position:absolute;left:0;right:0;top:42%;text-align:center;
+  font:700 88px/1 Arial,sans-serif;color:rgba(20,30,60,.07);transform:rotate(-30deg);pointer-events:none}
+/* The bar stays in view, so a screenshot or a second look still says demo. */
+@media (min-width:901px){
+  .demobar{position:sticky;top:0;z-index:20}
+  .sidebar{top:var(--demobar,46px);height:calc(100vh - var(--demobar,46px))}
+}
+/* The app was built for one laptop. These let it be tried on a phone: tabs and
+   wide tables scroll inside their own box, never the page. */
+@media (max-width:900px){
+  .shell{align-items:stretch}
+  .grid2,#page-bill .grid2{grid-template-columns:minmax(0,1fr)}
+  .shell,.wrap,.page,.grid2>*,.card,.sheetwrap{min-width:0;max-width:100%}
+  .sidebar{gap:8px}
+  .tabs{width:100%;margin-left:0}
+  .tabs .tab{white-space:nowrap;flex:0 0 auto;width:auto}
+  .dfinish{width:100%}
+  .dfinish-hint{display:none}
+  .card{overflow-x:auto}
+  .toast{width:max-content;max-width:calc(100vw - 24px)}
+}

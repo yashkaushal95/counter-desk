@@ -1,0 +1,16 @@
+{
+  "name": "counter-desk-demo",
+  "private": true,
+  "description": "Counter Desk running entirely in the browser on made-up data",
+  "scripts": {
+    "build": "node build.js",
+    "check": "node check.js"
+  },
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "exceljs": "^4.4.0",
+    "puppeteer-core": "^26.3.0",
+    "sql.js": "^1.17.0"
+  }
+}
